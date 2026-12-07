@@ -241,7 +241,22 @@ function openingMeshes(spec, o) {
     ], 0.08, mat(DOOR));
     g.add(glass, mull);
   }
+  // Invisible grab target covering the opening (raycasting ignores visibility), so every
+  // opening, frameouts included, can be dragged and the ray never passes through the hole.
+  const hit = new THREE.Mesh(new THREE.PlaneGeometry(o.w + 0.4, o.h + 0.3), mat('#000000'));
+  hit.position.set(cx, cy + 0.1, 0.02);
+  hit.visible = false;
+  g.add(hit);
   return g;
+}
+
+// Outline drawn around the opening being dragged.
+function highlightMesh(o) {
+  const b = openingBottom(o), cx = o._pos, pad = 0.35;
+  const V = (x, y) => new THREE.Vector3(x, y, 0.12);
+  const l = cx - o.w / 2 - pad, r = cx + o.w / 2 + pad, bot = Math.max(0.05, b - pad), top = b + o.h + pad;
+  return segmentBoxes([[V(l, bot), V(r, bot)], [V(r, bot), V(r, top)], [V(r, top), V(l, top)], [V(l, top), V(l, bot)]],
+    0.12, new THREE.MeshBasicMaterial({ color: '#c8102e' }));
 }
 
 // ---------- frame + trim ----------
@@ -298,7 +313,7 @@ function trimMesh(spec, profile) {
 }
 
 // ---------- build ----------
-function buildBuilding(spec) {
+function buildBuilding(spec, selected = -1) {
   const root = new THREE.Group();
   spec._baseY = spec.slab ? SLAB_T : 0;
   const bldg = new THREE.Group();
@@ -310,9 +325,16 @@ function buildBuilding(spec) {
   bldg.add(roofMesh(spec, profile));
   for (const wall of ['F', 'B', 'L', 'R']) {
     const frame = wallFrame(spec, wall);
+    frame.userData.wall = wall;
     if (spec.walls[wall] !== 'o') frame.add(...wallMeshes(spec, wall, profile));
     if (spec.walls[wall] === 'c') {
-      for (const o of spec.ops) if (o.wall === wall && o._ok) frame.add(openingMeshes(spec, o));
+      spec.ops.forEach((o, i) => {
+        if (o.wall !== wall || !o._ok) return;
+        const g = openingMeshes(spec, o);
+        g.userData.opIndex = i;
+        frame.add(g);
+        if (i === selected) frame.add(highlightMesh(o));
+      });
     }
     bldg.add(frame);
   }
@@ -330,11 +352,13 @@ function disposeTree(obj) {
   obj.traverse((o) => {
     if (o.geometry) o.geometry.dispose();
     if (o.material && o.material.clippingPlanes && o.material.clippingPlanes.length) o.material.dispose();
+    if (o.material && o.material.isMeshBasicMaterial) o.material.dispose();
   });
 }
 
 // ---------- viewer ----------
-export function createViewer(container, { interactive = true, preserveDrawingBuffer = false } = {}) {
+// onDrag(index, wall, posFt) fires while a door/window is dragged; onSelect(index) on grab (-1 on release).
+export function createViewer(container, { interactive = true, preserveDrawingBuffer = false, onDrag, onSelect } = {}) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.localClippingEnabled = true;
@@ -359,8 +383,81 @@ export function createViewer(container, { interactive = true, preserveDrawingBuf
   let lastKey = '';
 
   const render = () => renderer.render(scene, camera);
+  let lastSpec = null;
+  let selected = -1;
+
+  // ---------- drag doors & windows ----------
+  // Registered before OrbitControls so a grab on an opening turns orbiting off first.
+  const ray = new THREE.Raycaster();
+  const ndc = new THREE.Vector2();
+  let drag = null; // { index, wall, offset, pointerId }
+  const canvas = renderer.domElement;
+
+  function pick(e) {
+    const r = canvas.getBoundingClientRect();
+    ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    if (!model) return null;
+    // First hit on a wall or opening (roof/frame/trim are ignored).
+    const hits = ray.intersectObject(model, true);
+    for (const h of hits) {
+      let o = h.object, opIndex = -1, frame = null;
+      while (o && o !== model) {
+        if (o.userData.opIndex != null && opIndex < 0) opIndex = o.userData.opIndex;
+        if (o.userData.wall) { frame = o; break; }
+        o = o.parent;
+      }
+      if (!frame) continue;
+      const local = frame.worldToLocal(h.point.clone());
+      return { wall: frame.userData.wall, u: local.x, opIndex };
+    }
+    return null;
+  }
 
   if (interactive) {
+    canvas.addEventListener('pointerdown', (e) => {
+      if (!lastSpec || e.button > 0) return;
+      const p = pick(e);
+      if (!p || p.opIndex < 0) return;
+      const o = lastSpec.ops[p.opIndex];
+      drag = { index: p.opIndex, wall: p.wall, offset: p.u - o._pos, pointerId: e.pointerId };
+      if (controls) controls.enabled = false;
+      canvas.setPointerCapture(e.pointerId);
+      canvas.style.cursor = 'grabbing';
+      selected = p.opIndex;
+      onSelect?.(p.opIndex);
+      update(lastSpec);
+      e.preventDefault();
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (!drag) {
+        if (e.pointerType === 'mouse') {
+          const p = pick(e);
+          canvas.style.cursor = p && p.opIndex >= 0 ? 'grab' : '';
+        }
+        return;
+      }
+      if (e.pointerId !== drag.pointerId) return;
+      const p = pick(e);
+      // Only enclosed walls take openings; ignore hits on open/partial walls.
+      if (!p || lastSpec.walls[p.wall] !== 'c') return;
+      if (p.wall !== drag.wall) { drag.wall = p.wall; drag.offset = 0; }
+      const pos = Math.round((p.u - drag.offset) * 2) / 2; // snap to 6"
+      onDrag?.(drag.index, drag.wall, pos);
+    });
+    const end = (e) => {
+      if (!drag || e.pointerId !== drag.pointerId) return;
+      drag = null;
+      if (controls) controls.enabled = true;
+      canvas.style.cursor = '';
+      selected = -1;
+      onSelect?.(-1);
+      // Next frame, so any redraw the last drag move queued lands first and this one has the final spec.
+      requestAnimationFrame(() => { if (lastSpec) update(lastSpec); });
+    };
+    canvas.addEventListener('pointerup', end);
+    canvas.addEventListener('pointercancel', end);
+
     controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = false;
     controls.maxPolarAngle = Math.PI / 2 - 0.03;
@@ -394,8 +491,9 @@ export function createViewer(container, { interactive = true, preserveDrawingBuf
   }
 
   function update(spec) {
+    lastSpec = spec;
     if (model) { scene.remove(model); disposeTree(model); }
-    model = buildBuilding(spec);
+    model = buildBuilding(spec, selected);
     scene.add(model);
     const key = [spec.w, spec.l, spec.h, spec.roof, spec.ori].join('|');
     if (key !== lastKey) {

@@ -4,7 +4,7 @@ import {
   COLORS, ROOFS, WALLS, WALL_STATES, OPENING_TYPES, PRESETS, ROLLUP_RANGE, INCH_TYPES,
   parseSpec, specToQuery, openingLabel,
 } from './spec.js';
-import { applyConstraints, LIMITS, wallLength } from './constraints.js';
+import { applyConstraints, LIMITS } from './constraints.js';
 import { getPrice, money, isStub } from './price.js';
 
 const $ = (id) => document.getElementById(id);
@@ -17,13 +17,32 @@ let viewerQueued = false;
 
 // ---------- 3D (loaded after the UI so controls show immediately) ----------
 import('./scene.js').then(({ createViewer }) => {
-  viewer = createViewer($('viewer'));
+  viewer = createViewer($('viewer'), { onDrag: dragOpening, onSelect: selectOpening });
   $('loading').remove();
   viewer.update(current.spec);
 }).catch((e) => {
   $('loading').textContent = 'The 3D view could not load on this device. Your options below still work.';
   console.error(e);
 });
+
+// Dragging a door/window on the building moves it along a wall, or onto another enclosed wall.
+function dragOpening(i, wall, pos) {
+  const o = state.ops[i];
+  if (!o) return;
+  const moved = o.wall !== wall;
+  o.wall = wall;
+  o.pos = pos;
+  commit({ rerender: moved });
+  o.pos = current.spec.ops[i]._pos; // keep the clamped position so the URL stays in range
+  history.replaceState(null, '', `?${specToQuery(state)}`);
+  $('to-quote').href = `quote.html?${specToQuery(state)}`;
+}
+
+let selectedOp = -1;
+function selectOpening(i) {
+  selectedOp = i;
+  document.querySelectorAll('.opening').forEach((el, j) => el.classList.toggle('sel', j === i));
+}
 
 function draw3D() {
   if (!viewer || viewerQueued) return;
@@ -114,19 +133,12 @@ function sizeOptions(o) {
 }
 
 function openingCard(o, i) {
-  const c = current.spec.ops[i];
-  const len = wallLength(current.spec, o.wall);
-  const pos = c._pos ?? len / 2;
-  const lo = Math.ceil(o.w / 2 + LIMITS.edgeGap), hi = Math.floor(len - o.w / 2 - LIMITS.edgeGap);
-  return `<div class="opening">
+  return `<div class="opening ${i === selectedOp ? 'sel' : ''}">
     <div class="head"><span>${esc(openingLabel(o))}</span><button type="button" data-del="${i}">Remove</button></div>
     <div class="row"><span class="lbl">Wall</span>
       <select data-op="${i}" data-f="wall">${Object.entries(WALLS).map(([k, v]) =>
         `<option value="${k}" ${o.wall === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
       <select data-op="${i}" data-f="size" aria-label="Size">${sizeOptions(o)}</select></div>
-    ${c._ok && hi > lo ? `<div class="row"><span class="lbl">Position</span>
-      <input type="range" data-op="${i}" data-f="pos" min="${lo}" max="${hi}" step="1" value="${Math.round(pos)}" style="flex:1;accent-color:var(--red)">
-      <output id="op-pos-${i}">${Math.round(pos)} ft</output></div>` : ''}
   </div>`;
 }
 
@@ -155,6 +167,7 @@ function renderPanel() {
     <div class="swatch-name">Partial = top half on sides, gable only on ends.</div>
   </section>
   <section class="section"><h2>Doors &amp; windows</h2>
+    ${state.ops.length ? '<div class="swatch-name">Drag a door or window on the building to move it, even onto another wall.</div>' : ''}
     ${state.ops.map(openingCard).join('') || '<div class="swatch-name">No doors or windows yet.</div>'}
     <div class="add-row">${Object.entries(OPENING_TYPES).map(([k, v]) => `<button type="button" data-add="${k}">+ ${v}</button>`).join('')}</div>
   </section>
@@ -212,10 +225,6 @@ panel.addEventListener('input', (e) => {
     state[k] = +t.value;
     $(`o-${k}`).textContent = `${t.value} ft`;
     commit({ rerender: false });
-  } else if (t.dataset.op && t.dataset.f === 'pos') {
-    state.ops[+t.dataset.op].pos = +t.value;
-    $(`op-pos-${t.dataset.op}`).textContent = `${t.value} ft`;
-    commit({ rerender: false });
   } else if (t.id === 'zip') {
     state.zip = t.value.replace(/\D/g, '').slice(0, 5);
     commit({ rerender: false });
@@ -224,7 +233,7 @@ panel.addEventListener('input', (e) => {
 
 panel.addEventListener('change', (e) => {
   const t = e.target;
-  if (t.dataset.range || (t.dataset.op && t.dataset.f === 'pos')) return commit();
+  if (t.dataset.range) return commit();
   if (t.id === 'slab') { state.slab = t.checked; return commit(); }
   if (t.dataset.op) {
     const o = state.ops[+t.dataset.op];
