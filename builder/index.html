@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Build Your Steel Building | IronRidge Steel</title>
+<meta name="description" content="See your IronRidge Steel building in 3D and customize it.">
+<meta property="og:title" content="Your IronRidge Steel building, in 3D">
+<meta property="og:description" content="Tap to see your building and customize size, doors, and colors.">
+<meta name="theme-color" content="#16181b">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js" crossorigin>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div class="app">
+  <div id="demo" class="demo-banner" hidden>DEMO PRICING — NOT A REAL QUOTE</div>
+  <header class="topbar">
+    <div class="brand">IRON<b>RIDGE</b> STEEL</div>
+    <div class="spacer"></div>
+    <div class="dims" id="dims"></div>
+  </header>
+  <div class="viewer" id="viewer">
+    <div class="loading" id="loading">Loading your building…</div>
+    <div class="cert-chip" id="cert"></div>
+  </div>
+  <main class="panel" id="panel"></main>
+  <footer class="pricebar">
+    <div class="p"><small id="price-label">Your price</small><strong id="price">—</strong></div>
+    <button class="btn btn-ghost" id="share" type="button">Share</button>
+    <a class="btn btn-red" id="to-quote" href="quote.html">See quote</a>
+  </footer>
+</div>
+<div class="toast" id="toast"></div>
+<script type="module" src="js/builder.js"></script>
+</body>
+</html>
