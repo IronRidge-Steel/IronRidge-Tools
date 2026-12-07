@@ -49,12 +49,14 @@ export function applyConstraints(input) {
   for (const [wall, ops] of Object.entries(byWall)) {
     const len = wallLength(spec, wall);
     // Openings without a position are spaced with equal gaps across the wall.
+    // Then each is nudged clear of any door/window that has a fixed position.
     const auto = ops.filter((o) => o.pos == null);
     const gap = Math.max(0, (len - auto.reduce((s, o) => s + o.w, 0)) / (auto.length + 1));
     let cursor = 0;
     auto.forEach((o) => { cursor += gap; o._pos = cursor + o.w / 2; cursor += o.w; });
-    for (const o of ops) {
-      o._ok = true;
+    ops.forEach((o) => { o._ok = false; });
+    // Fixed positions first, so auto-placed ones fit around them.
+    for (const o of [...ops.filter((x) => x.pos != null), ...auto]) {
       if (o.pos != null) o._pos = o.pos;
       const label = `${o.t === 'R' ? 'Roll-up door' : o.t === 'W' ? 'Walk-in door' : o.t === 'N' ? 'Window' : 'Frameout'} on the ${wallName(wall)}`;
       if (spec.walls[wall] !== 'c') {
@@ -77,6 +79,15 @@ export function applyConstraints(input) {
       const lo = o.w / 2 + LIMITS.edgeGap;
       const hi = len - o.w / 2 - LIMITS.edgeGap;
       o._pos = clamp(o._pos, lo, hi);
+      if (o.pos == null) {
+        const free = nearestFreePos(spec, spec.ops.indexOf(o), wall, o._pos);
+        if (free == null) {
+          note('error', `${label}: no room left on that wall. Move or remove another door or window.`);
+          continue;
+        }
+        o._pos = free;
+      }
+      o._ok = true;
     }
     const placed = ops.filter((o) => o._ok).sort((a, b) => a._pos - b._pos);
     for (let i = 1; i < placed.length; i++) {
@@ -102,6 +113,27 @@ export function applyConstraints(input) {
   if (spec.slab) note('info', `Concrete slab sized to the frame: ${spec.w} x ${frameL} ft (${spec._slabSqft.toLocaleString()} sq ft). The roof is ~1 ft longer than the frame.`);
 
   return { spec, notes };
+}
+
+// Closest center position to `want` where opening i fits on `wall` without overlapping any other
+// opening there (openings can't share wall space, e.g. no roll-up over a walk-in).
+// `spec` is a constrained spec (has _pos/_ok). Returns null when there's no room on that wall.
+export function nearestFreePos(spec, i, wall, want) {
+  const o = spec.ops[i];
+  if (spec.walls[wall] !== 'c') return null;
+  const len = wallLength(spec, wall);
+  const lo = o.w / 2 + LIMITS.edgeGap, hi = len - o.w / 2 - LIMITS.edgeGap;
+  if (hi < lo) return null;
+  const blocked = spec.ops
+    .filter((x, j) => j !== i && x.wall === wall && x._ok)
+    .map((x) => {
+      const half = (x.w + o.w) / 2 + LIMITS.edgeGap;
+      return [x._pos - half, x._pos + half];
+    });
+  const free = (c) => c >= lo - 1e-6 && c <= hi + 1e-6 && blocked.every(([a, b]) => c <= a + 1e-6 || c >= b - 1e-6);
+  const candidates = [clamp(want, lo, hi), lo, hi, ...blocked.flat()].filter(free);
+  if (!candidates.length) return null;
+  return candidates.reduce((best, c) => (Math.abs(c - want) < Math.abs(best - want) ? c : best));
 }
 
 export function wallName(wall) {

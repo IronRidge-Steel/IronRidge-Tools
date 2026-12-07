@@ -4,7 +4,7 @@ import {
   COLORS, ROOFS, WALLS, WALL_STATES, OPENING_TYPES, PRESETS, ROLLUP_RANGE, INCH_TYPES,
   parseSpec, specToQuery, openingLabel,
 } from './spec.js';
-import { applyConstraints, LIMITS } from './constraints.js';
+import { applyConstraints, LIMITS, nearestFreePos } from './constraints.js';
 import { getPrice, money, isStub } from './price.js';
 
 const $ = (id) => document.getElementById(id);
@@ -29,9 +29,13 @@ import('./scene.js').then(({ createViewer }) => {
 function dragOpening(i, wall, pos) {
   const o = state.ops[i];
   if (!o) return;
+  // Slide up against other doors/windows instead of overlapping them; if the target wall
+  // has no room, the opening stays where it is.
+  const free = nearestFreePos(current.spec, i, wall, pos);
+  if (free == null) return;
   const moved = o.wall !== wall;
   o.wall = wall;
-  o.pos = pos;
+  o.pos = Math.round(free * 100) / 100;
   commit({ rerender: moved });
   o.pos = current.spec.ops[i]._pos; // keep the clamped position so the URL stays in range
   history.replaceState(null, '', `?${specToQuery(state)}`);
@@ -124,6 +128,7 @@ function sizeOptions(o) {
   for (let a = ROLLUP_RANGE[0]; a <= ROLLUP_RANGE[1]; a++) {
     for (let b = ROLLUP_RANGE[0]; b <= ROLLUP_RANGE[1]; b++) {
       if (b > a + 2 || a > b + 6) continue; // keep the list short: sensible door proportions
+      if (b > state.h - LIMITS.doorHeadroom) continue; // only sizes that fit under the eave
       out.push(`<option value="${a}x${b}" ${o.w === a && o.h === b ? 'selected' : ''}>${a}' x ${b}'</option>`);
     }
   }
@@ -239,9 +244,20 @@ panel.addEventListener('change', (e) => {
     const o = state.ops[+t.dataset.op];
     if (t.dataset.f === 'wall') { o.wall = t.value; o.pos = null; }
     if (t.dataset.f === 'size') {
+      const i = +t.dataset.op;
       const [a, b] = t.value.split('x').map(Number);
       const f = INCH_TYPES.has(o.t) ? 12 : 1;
+      const prev = [o.w, o.h];
       o.w = a / f; o.h = b / f;
+      // A bigger door must not grow over its neighbors: shift it into free space, or refuse.
+      if (o.pos != null) {
+        const trial = applyConstraints(state).spec;
+        const free = nearestFreePos(trial, i, o.wall, o.pos);
+        if (free == null) {
+          [o.w, o.h] = prev;
+          toast('No room for that size on this wall');
+        } else o.pos = Math.round(free * 100) / 100;
+      }
     }
     commit();
   }
