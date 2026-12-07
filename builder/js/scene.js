@@ -1,0 +1,416 @@
+// Three.js building model. Input: a constrained spec (see constraints.js). No pricing here.
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { COLORS } from './spec.js';
+import { LIMITS, openingBottom } from './constraints.js';
+
+const PITCH = Math.atan(3 / 12); // 3:12 roof pitch
+const STEEL = '#a9adb1';
+const DOOR = '#f2f2f0';
+const GLASS = '#7d9db3';
+const CONCRETE = '#c4c1ba';
+const TUBE = 0.21; // 2.5" square tube, in ft
+const SLAB_T = 0.33; // 4" slab
+
+// ---------- shared resources ----------
+let ribTex = null;
+function ribTexture() {
+  if (ribTex) return ribTex;
+  // One 3-ft panel: a major rib at each edge, minor ribs between. Stripes vary along u.
+  const c = document.createElement('canvas');
+  c.width = 96; c.height = 4;
+  const g = c.getContext('2d');
+  g.fillStyle = '#ffffff'; g.fillRect(0, 0, 96, 4);
+  const rib = (x, w, shade) => { g.fillStyle = shade; g.fillRect(x, 0, w, 4); };
+  rib(0, 4, '#9a9a9a'); rib(4, 2, '#e2e2e2');
+  for (const x of [24, 48, 72]) { rib(x, 2, '#c4c4c4'); rib(x + 2, 1, '#f4f4f4'); }
+  ribTex = new THREE.CanvasTexture(c);
+  ribTex.wrapS = ribTex.wrapT = THREE.RepeatWrapping;
+  ribTex.colorSpace = THREE.SRGBColorSpace;
+  ribTex.anisotropy = 4;
+  return ribTex;
+}
+
+const matCache = new Map();
+function mat(hex, opts = {}) {
+  const key = hex + JSON.stringify(opts);
+  if (!matCache.has(key)) {
+    matCache.set(key, new THREE.MeshLambertMaterial({ color: hex, side: THREE.DoubleSide, ...opts }));
+  }
+  return matCache.get(key);
+}
+const ribMat = (hex) => mat(hex, { map: ribTexture() });
+const colorHex = (slug) => (COLORS[slug] || COLORS.white).hex;
+
+// Instanced thin boxes along 3D segments (frame tubes, trim).
+function segmentBoxes(segments, thickness, material) {
+  const box = new THREE.BoxGeometry(1, 1, 1);
+  const mesh = new THREE.InstancedMesh(box, material, Math.max(1, segments.length));
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3();
+  const X = new THREE.Vector3(1, 0, 0), dir = new THREE.Vector3(), mid = new THREE.Vector3();
+  segments.forEach(([a, b], i) => {
+    dir.subVectors(b, a);
+    const len = dir.length();
+    q.setFromUnitVectors(X, dir.normalize());
+    mid.addVectors(a, b).multiplyScalar(0.5);
+    s.set(len, thickness, thickness);
+    mesh.setMatrixAt(i, m.compose(mid, q, s));
+  });
+  mesh.count = segments.length;
+  return mesh;
+}
+
+// ---------- roof profile ----------
+// Top line of the roof in the XY plane, left eave -> right eave. Returns [{x,y}].
+function roofProfile(spec) {
+  const { w, h, roof } = spec;
+  const tan = Math.tan(PITCH);
+  const pts = [];
+  if (roof === 'reg') {
+    // Regular: rounded eave (radius 1 ft) rolling from vertical into the 3:12 slope.
+    const R = 1, cx = -w / 2 + R, cy = h;
+    const end = Math.PI / 2 + PITCH;
+    for (let i = 0; i <= 8; i++) {
+      const t = Math.PI - (i / 8) * (Math.PI - end);
+      pts.push({ x: cx + R * Math.cos(t), y: cy + R * Math.sin(t) });
+    }
+    const last = pts[pts.length - 1];
+    pts.push({ x: 0, y: last.y + (0 - last.x) * tan });
+  } else {
+    // Boxed eave / vertical: A-frame with a 3" overhang at the eave.
+    const oh = 0.25;
+    pts.push({ x: -w / 2 - oh, y: h - oh * tan });
+    pts.push({ x: 0, y: h + (w / 2) * tan });
+  }
+  const mirrored = pts.slice(0, -1).reverse().map((p) => ({ x: -p.x, y: p.y }));
+  return pts.concat(mirrored);
+}
+
+const peakY = (spec) => roofProfile(spec).reduce((m, p) => Math.max(m, p.y), 0);
+
+// Height of the roof's top line at a given x (for gable walls).
+function roofYAt(profile, x) {
+  for (let i = 1; i < profile.length; i++) {
+    const a = profile[i - 1], b = profile[i];
+    if ((x >= a.x && x <= b.x) || (x <= a.x && x >= b.x)) {
+      const t = b.x === a.x ? 0 : (x - a.x) / (b.x - a.x);
+      return a.y + t * (b.y - a.y);
+    }
+  }
+  return profile[0].y;
+}
+
+function roofMesh(spec, profile) {
+  const L = spec.l;
+  const pos = [], uv = [], idx = [];
+  let s = 0;
+  const vertical = spec.roof === 'vert';
+  profile.forEach((p, i) => {
+    if (i > 0) s += Math.hypot(p.x - profile[i - 1].x, p.y - profile[i - 1].y);
+    for (const z of [-L / 2, L / 2]) {
+      pos.push(p.x, p.y, z);
+      // Ribs run along z for regular/boxed (horizontal panels), down the slope for vertical.
+      uv.push(vertical ? z / 3 : s / 3, vertical ? s / 3 : z / 3);
+    }
+    if (i > 0) {
+      const a = (i - 1) * 2;
+      idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+    }
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return new THREE.Mesh(g, ribMat(colorHex(spec.rc)));
+}
+
+// ---------- walls ----------
+// Each wall is built in its own local frame: u along the wall (left -> right as seen from
+// outside), v up, +z pointing outward.
+function wallFrame(spec, wall) {
+  const { w } = spec, fl = spec._frameL;
+  const o = new THREE.Group();
+  if (wall === 'F') { o.position.set(-w / 2, 0, fl / 2); }
+  if (wall === 'B') { o.position.set(w / 2, 0, -fl / 2); o.rotation.y = Math.PI; }
+  if (wall === 'L') { o.position.set(-w / 2, 0, -fl / 2); o.rotation.y = -Math.PI / 2; }
+  if (wall === 'R') { o.position.set(w / 2, 0, fl / 2); o.rotation.y = Math.PI / 2; }
+  return o;
+}
+
+function wallShape(spec, wall, profile) {
+  const isEnd = wall === 'F' || wall === 'B';
+  const len = isEnd ? spec.w : spec._frameL;
+  const state = spec.walls[wall];
+  const { h } = spec;
+  const shape = new THREE.Shape();
+  if (!isEnd) {
+    const bottom = state === 'p' ? h / 2 : 0;
+    shape.moveTo(0, bottom); shape.lineTo(len, bottom); shape.lineTo(len, h); shape.lineTo(0, h); shape.closePath();
+  } else {
+    // Gable follows the roof line (slightly below it so the roof covers the seam).
+    const top = [];
+    const n = spec.roof === 'reg' ? 16 : 2;
+    for (let i = 0; i <= n; i++) {
+      const x = -len / 2 + (i / n) * len;
+      top.push([x + len / 2, Math.max(h, roofYAt(profile, x) - 0.05)]);
+    }
+    if (state === 'p') {
+      // Partial end = gable only.
+      shape.moveTo(0, h); shape.lineTo(len, h);
+    } else {
+      shape.moveTo(0, 0); shape.lineTo(len, 0); shape.lineTo(len, h);
+    }
+    for (let i = top.length - 1; i >= 0; i--) shape.lineTo(top[i][0], top[i][1]);
+    if (state !== 'p') shape.lineTo(0, h);
+    shape.closePath();
+  }
+  if (state === 'c') {
+    for (const o of spec.ops) {
+      if (o.wall !== wall || !o._ok) continue;
+      const b = Math.max(0.02, openingBottom(o));
+      const hole = new THREE.Path();
+      hole.moveTo(o._pos - o.w / 2, b);
+      hole.lineTo(o._pos - o.w / 2, b + o.h);
+      hole.lineTo(o._pos + o.w / 2, b + o.h);
+      hole.lineTo(o._pos + o.w / 2, b);
+      hole.closePath();
+      shape.holes.push(hole);
+    }
+  }
+  return shape;
+}
+
+function wallMeshes(spec, wall, profile) {
+  const geo = new THREE.ShapeGeometry(wallShape(spec, wall, profile));
+  // Siding follows the roof: vertical roof -> vertical panels, else horizontal panels.
+  const vertical = spec.roof === 'vert';
+  const p = geo.attributes.position, uv = geo.attributes.uv;
+  for (let i = 0; i < p.count; i++) {
+    const u = p.getX(i), v = p.getY(i);
+    uv.setXY(i, vertical ? u / 3 : v / 3, vertical ? v / 3 : u / 3);
+  }
+  const out = [];
+  if (spec.wn) {
+    // Two-tone: wainscot color below 3 ft, wall color above. Split with clipping planes.
+    const up = ribMat(colorHex(spec.wc)).clone();
+    up.clippingPlanes = [new THREE.Plane(new THREE.Vector3(0, 1, 0), -(LIMITS.wainscot + spec._baseY))];
+    const low = ribMat(colorHex(spec.wn)).clone();
+    low.clippingPlanes = [new THREE.Plane(new THREE.Vector3(0, -1, 0), LIMITS.wainscot + spec._baseY)];
+    out.push(new THREE.Mesh(geo, up), new THREE.Mesh(geo, low));
+  } else {
+    out.push(new THREE.Mesh(geo, ribMat(colorHex(spec.wc))));
+  }
+  return out;
+}
+
+function openingMeshes(spec, o) {
+  const g = new THREE.Group();
+  const b = openingBottom(o);
+  const cx = o._pos, cy = b + o.h / 2;
+  const trim = mat(colorHex(spec.tc));
+  const t = 0.18;
+  const frameSegs = [
+    [[cx - o.w / 2 - t / 2, b], [cx - o.w / 2 - t / 2, b + o.h + t]],
+    [[cx + o.w / 2 + t / 2, b], [cx + o.w / 2 + t / 2, b + o.h + t]],
+    [[cx - o.w / 2 - t, b + o.h + t / 2], [cx + o.w / 2 + t, b + o.h + t / 2]],
+  ];
+  if (o.t === 'N') frameSegs.push([[cx - o.w / 2 - t, b - t / 2], [cx + o.w / 2 + t, b - t / 2]]);
+  g.add(segmentBoxes(frameSegs.map(([a, c]) => [new THREE.Vector3(a[0], a[1], 0.04), new THREE.Vector3(c[0], c[1], 0.04)]), t, trim));
+
+  if (o.t === 'R') {
+    // Roll-up: horizontal corrugations.
+    const geo = new THREE.PlaneGeometry(o.w, o.h);
+    const uv = geo.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getY(i) * o.h) / 0.75, uv.getX(i));
+    const door = new THREE.Mesh(geo, ribMat(DOOR));
+    door.position.set(cx, cy, -0.08);
+    g.add(door);
+  } else if (o.t === 'W') {
+    const door = new THREE.Mesh(new THREE.PlaneGeometry(o.w, o.h), mat(DOOR));
+    door.position.set(cx, cy, -0.05);
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), mat('#8a8a8a'));
+    knob.position.set(cx + o.w / 2 - 0.35, 3.1, 0.05);
+    g.add(door, knob);
+  } else if (o.t === 'N') {
+    const glass = new THREE.Mesh(new THREE.PlaneGeometry(o.w, o.h), mat(GLASS));
+    glass.position.set(cx, cy, -0.03);
+    const mull = segmentBoxes([
+      [new THREE.Vector3(cx, b, 0), new THREE.Vector3(cx, b + o.h, 0)],
+      [new THREE.Vector3(cx - o.w / 2, cy, 0), new THREE.Vector3(cx + o.w / 2, cy, 0)],
+    ], 0.08, mat(DOOR));
+    g.add(glass, mull);
+  }
+  return g;
+}
+
+// ---------- frame + trim ----------
+function frameMesh(spec, profile) {
+  const { w, h } = spec, fl = spec._frameL;
+  const segs = [];
+  const n = Math.max(1, Math.ceil(fl / 5));
+  const V = (x, y, z) => new THREE.Vector3(x, y, z);
+  const inset = 0.15;
+  for (let i = 0; i <= n; i++) {
+    const z = -fl / 2 + (i / n) * fl;
+    segs.push([V(-w / 2 + inset, 0, z), V(-w / 2 + inset, h - 0.1, z)]);
+    segs.push([V(w / 2 - inset, 0, z), V(w / 2 - inset, h - 0.1, z)]);
+    for (let j = 1; j < profile.length; j++) {
+      const a = profile[j - 1], b = profile[j];
+      const ax = THREE.MathUtils.clamp(a.x, -w / 2 + inset, w / 2 - inset);
+      const bx = THREE.MathUtils.clamp(b.x, -w / 2 + inset, w / 2 - inset);
+      segs.push([V(ax, a.y - 0.2, z), V(bx, b.y - 0.2, z)]);
+    }
+  }
+  segs.push([V(-w / 2 + inset, 0.1, -fl / 2), V(-w / 2 + inset, 0.1, fl / 2)]);
+  segs.push([V(w / 2 - inset, 0.1, -fl / 2), V(w / 2 - inset, 0.1, fl / 2)]);
+  segs.push([V(-w / 2 + inset, h - 0.1, -fl / 2), V(-w / 2 + inset, h - 0.1, fl / 2)]);
+  segs.push([V(w / 2 - inset, h - 0.1, -fl / 2), V(w / 2 - inset, h - 0.1, fl / 2)]);
+  return segmentBoxes(segs, TUBE, mat(STEEL));
+}
+
+function trimMesh(spec, profile) {
+  const { w, h, l } = spec, fl = spec._frameL;
+  const V = (x, y, z) => new THREE.Vector3(x, y, z);
+  const segs = [];
+  const tz = l / 2 + 0.03;
+  // Gable trim along the roof edge at both ends.
+  for (const z of [-tz, tz]) {
+    for (let j = 1; j < profile.length; j++) {
+      const a = profile[j - 1], b = profile[j];
+      segs.push([V(a.x, a.y + 0.04, z), V(b.x, b.y + 0.04, z)]);
+    }
+  }
+  // Eave trim.
+  const e = profile[0];
+  segs.push([V(e.x - 0.03, e.y, -l / 2), V(e.x - 0.03, e.y, l / 2)]);
+  segs.push([V(-e.x + 0.03, e.y, -l / 2), V(-e.x + 0.03, e.y, l / 2)]);
+  // Corner trim where either adjoining wall is enclosed.
+  const W = spec.walls;
+  const corners = [
+    [-w / 2, fl / 2, W.F, W.L], [w / 2, fl / 2, W.F, W.R],
+    [-w / 2, -fl / 2, W.B, W.L], [w / 2, -fl / 2, W.B, W.R],
+  ];
+  for (const [x, z, a, b] of corners) {
+    if (a === 'c' || b === 'c') segs.push([V(x, 0, z), V(x, h, z)]);
+  }
+  return segmentBoxes(segs, 0.14, mat(colorHex(spec.tc)));
+}
+
+// ---------- build ----------
+function buildBuilding(spec) {
+  const root = new THREE.Group();
+  spec._baseY = spec.slab ? SLAB_T : 0;
+  const bldg = new THREE.Group();
+  bldg.position.y = spec._baseY;
+  root.add(bldg);
+  const profile = roofProfile(spec);
+
+  bldg.add(frameMesh(spec, profile));
+  bldg.add(roofMesh(spec, profile));
+  for (const wall of ['F', 'B', 'L', 'R']) {
+    const frame = wallFrame(spec, wall);
+    if (spec.walls[wall] !== 'o') frame.add(...wallMeshes(spec, wall, profile));
+    if (spec.walls[wall] === 'c') {
+      for (const o of spec.ops) if (o.wall === wall && o._ok) frame.add(openingMeshes(spec, o));
+    }
+    bldg.add(frame);
+  }
+  bldg.add(trimMesh(spec, profile));
+
+  if (spec.slab) {
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(spec.w + 0.5, SLAB_T, spec._frameL + 0.5), mat(CONCRETE));
+    slab.position.y = SLAB_T / 2;
+    root.add(slab);
+  }
+  return root;
+}
+
+function disposeTree(obj) {
+  obj.traverse((o) => {
+    if (o.geometry) o.geometry.dispose();
+    if (o.material && o.material.clippingPlanes && o.material.clippingPlanes.length) o.material.dispose();
+  });
+}
+
+// ---------- viewer ----------
+export function createViewer(container, { interactive = true, preserveDrawingBuffer = false } = {}) {
+  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.localClippingEnabled = true;
+  container.appendChild(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color('#dfe6ec');
+  scene.fog = new THREE.Fog('#dfe6ec', 250, 600);
+  scene.add(new THREE.HemisphereLight('#ffffff', '#7d7a6a', 2.0));
+  const sun = new THREE.DirectionalLight('#ffffff', 1.7);
+  sun.position.set(-40, 70, 50);
+  scene.add(sun);
+
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(400, 48), new THREE.MeshLambertMaterial({ color: '#b9c4a4' }));
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.y = -0.01;
+  scene.add(ground);
+
+  const camera = new THREE.PerspectiveCamera(40, 1, 0.5, 1500);
+  let controls = null;
+  let model = null;
+  let lastKey = '';
+
+  const render = () => renderer.render(scene, camera);
+
+  if (interactive) {
+    controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = false;
+    controls.maxPolarAngle = Math.PI / 2 - 0.03;
+    controls.minDistance = 10;
+    controls.maxDistance = 400;
+    controls.addEventListener('change', render);
+  }
+
+  function resize() {
+    const w = container.clientWidth || 1, h = container.clientHeight || 1;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    render();
+  }
+  new ResizeObserver(resize).observe(container);
+
+  function frameCamera(spec) {
+    const top = peakY(spec);
+    const target = new THREE.Vector3(0, top * 0.4, 0);
+    const dir = spec.ori === 'side' ? new THREE.Vector3(-1, 0.45, 0.45) : new THREE.Vector3(-0.55, 0.42, 1);
+    dir.normalize();
+    // Distance that fits the building's bounding sphere in the narrower FOV.
+    const radius = 0.5 * Math.hypot(spec.w, spec.l, top);
+    const vfov = THREE.MathUtils.degToRad(camera.fov);
+    const hfov = 2 * Math.atan(Math.tan(vfov / 2) * camera.aspect);
+    const dist = (radius / Math.sin(Math.min(vfov, hfov) / 2)) * 1.05;
+    camera.position.copy(target).addScaledVector(dir, dist);
+    camera.lookAt(target);
+    if (controls) { controls.target.copy(target); controls.update(); }
+  }
+
+  function update(spec) {
+    if (model) { scene.remove(model); disposeTree(model); }
+    model = buildBuilding(spec);
+    scene.add(model);
+    const key = [spec.w, spec.l, spec.h, spec.roof, spec.ori].join('|');
+    if (key !== lastKey) {
+      // Refit when the size changes; keep the customer's orbit otherwise.
+      resize();
+      frameCamera(spec);
+      lastKey = key;
+    }
+    render();
+  }
+
+  function snapshot(type = 'image/jpeg', quality = 0.85) {
+    render();
+    return renderer.domElement.toDataURL(type, quality);
+  }
+
+  return { update, snapshot, resize };
+}
