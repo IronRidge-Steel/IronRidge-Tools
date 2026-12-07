@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Your Building Quote | IronRidge Steel</title>
+<meta property="og:title" content="Your IronRidge Steel building quote">
+<meta property="og:description" content="Your building, price, and payment options.">
+<meta name="theme-color" content="#16181b">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="demo" class="demo-banner" hidden>DEMO PRICING — NOT A REAL QUOTE</div>
+<article class="quote">
+  <header class="q-head">
+    <div>
+      <div class="brand">IRON<b>RIDGE</b> STEEL</div>
+      <h1 id="q-title">Building Quote</h1>
+    </div>
+    <div class="meta" id="q-meta"></div>
+  </header>
+  <div class="q-body" id="q-body">
+    <div class="q-render" id="q-render"></div>
+    <div class="q-renders-extra" id="q-renders-extra"></div>
+    <h3>Your building</h3>
+    <div class="spec-grid" id="q-spec"></div>
+    <ul class="notes" id="q-notes"></ul>
+    <h3>Price</h3>
+    <div id="q-price"><div class="swatch-name">Getting your price…</div></div>
+  </div>
+</article>
+<script type="module" src="js/quote.js"></script>
+</body>
+</html>

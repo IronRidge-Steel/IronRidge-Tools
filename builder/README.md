@@ -1,0 +1,50 @@
+# IronRidge 3D Builder + Quote page
+
+Static site (GitHub Pages, `IronRidge-Tools` repo, under `/builder/`). No backend, no prices in the code.
+
+- `index.html`: 3D builder (Three.js 0.170 from jsDelivr), controls for every option
+- `quote.html`: formal quote from the same URL params, no builder controls
+- `js/config.js`: switches: `PRICE_MODE` (`stub` | `live`), `PRICE_ENDPOINT`, `ACCEPT_WEBHOOK`, certification text
+- `js/price-stub.js`: **TEMPORARY** fake fixture (12,345.00 etc.). Delete it when the engine's `POST /price` is live
+- `js/constraints.js`: CCI physical rules (vertical at 35 ft+, lift note, frame = roof − 1 ft, door fit)
+
+Local preview: `python -m http.server 8765 --directory Builder3D`, then open http://localhost:8765/
+
+## URL format (for Sam)
+
+Builder: `.../builder/?<params>`. Quote: `.../builder/quote.html?<same params>`.
+
+| Param | Values | Default |
+|---|---|---|
+| `w` | width ft, 12–100 | 24 |
+| `l` | roof length ft, 20–100, rounds to 5 | 30 |
+| `h` | side height ft, 6–20 | 10 |
+| `roof` | `reg` \| `boxed` \| `vert` (35 ft+ wide is forced to `vert`) | `vert` |
+| `enc` | shortcut for all four walls: `open` \| `partial` \| `closed` | |
+| `wf` `wb` `wl` `wr` | front end / back end / left side / right side: `o` \| `p` \| `c` | `c` |
+| `op` | openings, comma-separated `TYPE:WALL:SIZE[:POS]` | none if `w` is given |
+| `rc` `wc` `tc` | roof / wall / trim color (CCI chart slug, below) | pewter-gray / white / pewter-gray |
+| `wn` | wainscot color (two-tone, bottom 3 ft). Empty = none | |
+| `ga` | `14` \| `12` | 14 |
+| `region` | `NC` \| `PA` | NC |
+| `slab` | `1` = concrete slab | 0 |
+| `ori` | `side` = side faces the road (default: gable end) | |
+| `zip`, `promo` | passed to the price engine | |
+
+Openings, `TYPE:WALL:SIZE[:POS]`:
+- TYPE: `R` roll-up, `W` walk-in, `N` window, `F` frameout
+- WALL: `F` front end, `B` back end, `L` left side, `R` right side
+- SIZE: roll-ups and frameouts in **feet** (`10x10`); walk-ins and windows in **inches** (`36x80`, `30x30`)
+- POS: optional center position in ft from the wall's left edge (seen from outside). Leave it off and doors space themselves evenly.
+
+Example: `?w=30&l=50&h=12&roof=vert&op=R:F:10x10,R:F:10x10,W:R:36x80,N:R:30x30&rc=black&wc=white&tc=black&wn=black&region=NC`
+
+Color slugs: vintage-burgundy, king-blue, cardinal-red, true-burgundy, white, clay, black, brown, tan,
+pewter-gray, sandstone, barn-red, beige, slate-blue, evergreen, quaker-gray.
+
+## POST /price payload
+
+The URL keys above, plus `openings` (parsed array: `type, wall, width_ft, height_ft, pos_ft`), `region`, `zip`,
+`promo_code`. The page reads `total, deposit, balance_due (optional), line_items, concrete_option, financing,
+valid_until, render_urls`. Financing is shown as `{ <key>: { label, monthly, term_months, note } }`, which is
+an assumption to confirm with Hermes.
