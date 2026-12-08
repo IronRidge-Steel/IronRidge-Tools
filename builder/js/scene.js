@@ -422,7 +422,8 @@ export function createViewer(container, { interactive = true, preserveDrawingBuf
       const o = lastSpec.ops[p.opIndex];
       drag = { index: p.opIndex, wall: p.wall, offset: p.u - o._pos, pointerId: e.pointerId };
       if (controls) controls.enabled = false;
-      canvas.setPointerCapture(e.pointerId);
+      // Capture can throw (synthetic events, pointer already released); dragging still works without it.
+      try { canvas.setPointerCapture(e.pointerId); } catch { /* ignore */ }
       canvas.style.cursor = 'grabbing';
       selected = p.opIndex;
       onSelect?.(p.opIndex);

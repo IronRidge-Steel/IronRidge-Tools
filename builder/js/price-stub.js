@@ -14,6 +14,7 @@ const FAKE = {
   total: 12345.0,
   totalWithSlab: 13456.0,
   deposit: 2098.65,
+  scheduling: 5678.0,
   monthly: 123.45,
 };
 
@@ -25,6 +26,9 @@ export function stubPrice(payload) {
     demo: true,
     total: payload.slab ? FAKE.totalWithSlab : FAKE.total,
     deposit: FAKE.deposit,
+    deposit_pct: 17, // fake: the engine sends the real % per manufacturer
+    // fake: the engine sends this only when the line has a scheduling payment (CCI $15k+)
+    scheduling_payment: payload.slab ? { amount: FAKE.scheduling, label: 'DEMO: due at scheduling' } : undefined,
     line_items: items,
     concrete_option: { sqft: payload.w * (payload.l - 1), price: FAKE.concrete },
     financing: {

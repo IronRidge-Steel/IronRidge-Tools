@@ -79,23 +79,18 @@ export function applyConstraints(input) {
       const lo = o.w / 2 + LIMITS.edgeGap;
       const hi = len - o.w / 2 - LIMITS.edgeGap;
       o._pos = clamp(o._pos, lo, hi);
-      if (o.pos == null) {
-        const free = nearestFreePos(spec, spec.ops.indexOf(o), wall, o._pos);
-        if (free == null) {
-          note('error', `${label}: no room left on that wall. Move or remove another door or window.`);
-          continue;
-        }
-        o._pos = free;
+      // Never draw overlapping openings: each one (fixed positions included, e.g. from a link
+      // Sam wrote, or after the building got narrower) is slid clear of the ones already placed.
+      const free = nearestFreePos(spec, spec.ops.indexOf(o), wall, o._pos);
+      if (free == null) {
+        note('error', `${label}: no room left on that wall, so it was left off. Move or remove another door or window.`);
+        continue;
       }
+      if (o.pos != null && Math.abs(free - o._pos) > 0.25) {
+        note('info', `${label} was moved to ${+free.toFixed(1)} ft so it doesn't overlap another opening.`);
+      }
+      o._pos = free;
       o._ok = true;
-    }
-    const placed = ops.filter((o) => o._ok).sort((a, b) => a._pos - b._pos);
-    for (let i = 1; i < placed.length; i++) {
-      const a = placed[i - 1], b = placed[i];
-      if (a._pos + a.w / 2 + LIMITS.edgeGap > b._pos - b.w / 2) {
-        note('warn', `Openings overlap on the ${wallName(wall)}. Move one of them.`);
-        break;
-      }
     }
   }
 

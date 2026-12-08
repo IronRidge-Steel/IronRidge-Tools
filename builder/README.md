@@ -45,6 +45,15 @@ pewter-gray, sandstone, barn-red, beige, slate-blue, evergreen, quaker-gray.
 ## POST /price payload
 
 The URL keys above, plus `openings` (parsed array: `type, wall, width_ft, height_ft, pos_ft`), `region`, `zip`,
-`promo_code`. The page reads `total, deposit, balance_due (optional), line_items, concrete_option, financing,
-valid_until, render_urls`. Financing is shown as `{ <key>: { label, monthly, term_months, note } }`, which is
-an assumption to confirm with Hermes.
+`promo_code`. The page reads (confirmed with Hermes 2026-12-07):
+
+- `total`, `deposit`, `balance_due`, `line_items[]`, `concrete_option`, `valid_until`, `render_urls[]`
+- `deposit_pct` (optional): shown in the deposit label. Without it the label shows no %, because deposits
+  differ by manufacturer
+- `scheduling_payment` (optional): a number or `{ amount, label }`, e.g. CCI $15k+ orders. Shown between deposit
+  and balance
+- `financing`: `{ <key>: { label, monthly?, term_months?, note? } }`. `monthly` is optional, and the page never
+  invents one
+
+Openings that would overlap are slid into free space (with a note), or left off when there's no room, so the
+page never draws or quotes an impossible building.

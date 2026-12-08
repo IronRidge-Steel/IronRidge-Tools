@@ -35,7 +35,8 @@ const rows = [
 if (spec.zip) rows.push(['Install ZIP', spec.zip]);
 for (const o of spec.ops.filter((x) => x._ok)) rows.push([openingLabel(o), wallName(o.wall)]);
 $('q-spec').innerHTML = rows.map(([a, b]) => `<div><span>${esc(a)}</span><span>${esc(b)}</span></div>`).join('');
-$('q-notes').innerHTML = notes.filter((n) => n.level !== 'error').map((n) => `<li class="${n.level}">${esc(n.text)}</li>`).join('');
+// Errors show too, so a door that was left off (no room, too tall) is never silently missing.
+$('q-notes').innerHTML = notes.map((n) => `<li class="${n.level}">${esc(n.text)}</li>`).join('');
 
 // ---------- renders ----------
 // Prefer the engine's server-side renders; fall back to a still frame from the 3D model.
@@ -64,9 +65,17 @@ function renderPrice(r) {
   const concrete = !spec.slab && r.concrete_option && typeof r.concrete_option.price === 'number'
     ? `<tr class="optional"><td>Optional: concrete slab, ${spec.w}' x ${spec._frameL}' (${(r.concrete_option.sqft ?? spec._slabSqft).toLocaleString()} sq ft) — not included</td><td class="amt">${money(r.concrete_option.price)}</td></tr>`
     : '';
-  // Balance is the engine's number when it sends one; otherwise total minus deposit (display only).
+  // Optional middle payment (e.g. CCI $15k+ orders: 50% of the remaining balance at scheduling).
+  // Accepts a number or { amount, label }.
+  const sched = typeof r.scheduling_payment === 'number' ? { amount: r.scheduling_payment }
+    : (r.scheduling_payment && typeof r.scheduling_payment.amount === 'number' ? r.scheduling_payment : null);
+  // Balance is the engine's number when it sends one; otherwise total minus the payments above (display only).
   const balance = typeof r.balance_due === 'number' ? r.balance_due
-    : (typeof r.total === 'number' && typeof r.deposit === 'number' ? Math.round((r.total - r.deposit) * 100) / 100 : null);
+    : (typeof r.total === 'number' && typeof r.deposit === 'number'
+      ? Math.round((r.total - r.deposit - (sched ? sched.amount : 0)) * 100) / 100 : null);
+  // The deposit % differs by manufacturer, so the label only shows a % the engine sent.
+  const depositLabel = typeof r.deposit_pct === 'number'
+    ? `Deposit due at order (${+r.deposit_pct.toFixed(2)}%)` : 'Deposit due at order';
 
   const fin = Object.values(r.financing || {}).map((f) => `<div class="card">
       <small>${esc(f.label || 'Financing')}</small>
@@ -83,7 +92,8 @@ function renderPrice(r) {
     ${r.valid_until ? `<div class="swatch-name">Price valid until ${esc(r.valid_until)}. Tax added at order.</div>` : ''}
     <h3>Payment schedule</h3>
     <div class="sched">
-      <div class="card"><small>Deposit due at order (17% of building)</small><b>${money(r.deposit)}</b></div>
+      <div class="card"><small>${esc(depositLabel)}</small><b>${money(r.deposit)}</b></div>
+      ${sched ? `<div class="card"><small>${esc(sched.label || 'Due at scheduling')}</small><b>${money(sched.amount)}</b></div>` : ''}
       <div class="card"><small>Balance due at install</small><b>${money(balance)}</b></div>
     </div>
     ${fin ? `<h3>Financing options</h3><div class="fin">${fin}</div>` : ''}

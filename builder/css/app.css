@@ -126,7 +126,7 @@ table.lines td { padding: 8px 0; border-bottom: 1px solid var(--line); vertical-
 table.lines td.amt { text-align: right; white-space: nowrap; padding-left: 12px; }
 table.lines tr.total td { font-weight: 800; font-size: 17px; border-bottom: 0; border-top: 2px solid var(--ink); }
 table.lines tr.optional td { color: var(--muted); font-style: italic; }
-.sched { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.sched { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
 .sched .card, .fin .card { border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
 .sched .card b, .fin .card b { display: block; font-size: 18px; margin-top: 4px; }
 .sched small, .fin small { color: var(--muted); font-size: 12px; }
