@@ -42,7 +42,7 @@ function renderSpec(r = null) {
   // Errors show too, so a door that was left off (no room, too tall) is never silently missing.
   $('q-notes').innerHTML = notes.concat(r ? engineNotes(r) : [])
     .map((n) => `<li class="${n.level}">${esc(n.text)}</li>`).join('');
-  $('q-meta').innerHTML = `Prepared ${today}<br>${esc(c ? `Certified: ${c.selected.label}` : (CONFIG.CERT[spec.region] || ''))}`;
+  $('q-meta').innerHTML = `Ref ${quoteRef(query)} · Prepared ${today}<br>${esc(c ? `Certified: ${c.selected.label}` : (CONFIG.CERT[spec.region] || ''))}`;
 }
 renderSpec();
 
@@ -60,10 +60,77 @@ async function showFallbackRender() {
   }
 }
 
-function showRenders(urls) {
-  const [first, ...rest] = urls;
-  $('q-render').innerHTML = `<img src="${esc(first)}" alt="Your building">`;
-  $('q-renders-extra').innerHTML = rest.map((u) => `<img src="${esc(u)}" alt="Your building, another view" loading="lazy">`).join('');
+// Engine renders (16:10): strings or { url, label }. Carousel with captions; tap opens full screen.
+// Only http(s) URLs are used.
+export function showRenders(list) {
+  const shots = list
+    .map((x, i) => (typeof x === 'string' ? { url: x } : x))
+    .filter((x) => x && typeof x.url === 'string' && /^https?:\/\//i.test(x.url))
+    .map((x, i) => ({ url: x.url, label: typeof x.label === 'string' && x.label ? x.label : `View ${i + 1}` }));
+  if (!shots.length) return;
+  let i = 0;
+  const box = $('q-render');
+  const multi = shots.length > 1;
+  box.innerHTML = `<div class="carousel">
+      <img id="car-img" alt="">
+      <div class="car-cap" id="car-cap"></div>
+      ${multi ? '<button type="button" class="car-nav prev" aria-label="Previous view">‹</button><button type="button" class="car-nav next" aria-label="Next view">›</button>' : ''}
+    </div>`;
+  $('q-renders-extra').innerHTML = multi ? `<div class="car-thumbs">${shots.map((s, k) =>
+    `<button type="button" data-k="${k}" aria-label="${esc(s.label)}"><img src="${esc(s.url)}" alt="" loading="lazy"><span>${esc(s.label)}</span></button>`).join('')}</div>` : '';
+  const show = (k) => {
+    i = (k + shots.length) % shots.length;
+    $('car-img').src = shots[i].url;
+    $('car-img').alt = `Your building: ${shots[i].label}`;
+    $('car-cap').textContent = multi ? `${shots[i].label} · ${i + 1}/${shots.length}` : shots[i].label;
+    document.querySelectorAll('.car-thumbs button').forEach((b, k2) => b.classList.toggle('on', k2 === i));
+  };
+  box.querySelector('.prev')?.addEventListener('click', (e) => { e.stopPropagation(); show(i - 1); });
+  box.querySelector('.next')?.addEventListener('click', (e) => { e.stopPropagation(); show(i + 1); });
+  $('q-renders-extra').addEventListener('click', (e) => { const b = e.target.closest('button[data-k]'); if (b) show(+b.dataset.k); });
+  // Swipe on phones.
+  let x0 = null;
+  box.addEventListener('pointerdown', (e) => { x0 = e.clientX; });
+  box.addEventListener('pointerup', (e) => {
+    if (x0 == null) return;
+    const dx = e.clientX - x0; x0 = null;
+    if (multi && Math.abs(dx) > 40) show(i + (dx < 0 ? 1 : -1));
+    else if (!e.target.closest('button')) openLightbox();
+  });
+  function openLightbox() {
+    const lb = document.createElement('div');
+    lb.className = 'lightbox';
+    lb.setAttribute('role', 'dialog');
+    lb.setAttribute('aria-label', 'Building views');
+    lb.innerHTML = `<img alt=""><div class="car-cap"></div>
+      <button type="button" class="lb-close" aria-label="Close">×</button>
+      ${multi ? '<button type="button" class="car-nav prev" aria-label="Previous view">‹</button><button type="button" class="car-nav next" aria-label="Next view">›</button>' : ''}`;
+    const sync = () => { lb.querySelector('img').src = shots[i].url; lb.querySelector('.car-cap').textContent = $('car-cap').textContent; };
+    lb.addEventListener('click', (e) => {
+      if (e.target.closest('.prev')) { show(i - 1); sync(); }
+      else if (e.target.closest('.next')) { show(i + 1); sync(); }
+      else if (e.target.closest('.lb-close') || e.target === lb) close();
+    });
+    const onKey = (e) => {
+      if (e.key === 'Escape') close();
+      if (e.key === 'ArrowRight') { show(i + 1); sync(); }
+      if (e.key === 'ArrowLeft') { show(i - 1); sync(); }
+    };
+    function close() { lb.remove(); document.removeEventListener('keydown', onKey); }
+    document.addEventListener('keydown', onKey);
+    document.body.appendChild(lb);
+    sync();
+    lb.querySelector('.lb-close').focus();
+  }
+  show(0);
+}
+
+// Reference number: a short hash of the normalized link, so the same build always gets the same ref.
+// Labeled "Ref", not "Quote #": the official number comes from GHL once the accept webhook exists.
+function quoteRef(q) {
+  let h = 0x811c9dc5;
+  for (let k = 0; k < q.length; k++) { h ^= q.charCodeAt(k); h = Math.imul(h, 0x01000193) >>> 0; }
+  return `IR-${h.toString(36).toUpperCase().padStart(7, '0').slice(-6)}`;
 }
 
 // ---------- price ----------
