@@ -45,4 +45,13 @@ export const CONFIG = {
       note: 'No credit check. Payment options available. Your rep will confirm the monthly amount.',
     },
   },
+
+  // Quote capture gate (round 3, Shane's call; leave OFF until he decides).
+  // OFF: the quote page opens for anyone with the link (today's behavior).
+  // ON: the builder's live estimate stays open, but the quote page asks for name + email (cell optional),
+  //     sends them to LEAD_WEBHOOK, then shows the price. Links Sam sends skip the form when they carry
+  //     GATE_SKIP_PARAM (placeholder: an unsigned contact id; replace with a signed token before turning on).
+  QUOTE_GATE: false,
+  LEAD_WEBHOOK: '',
+  GATE_SKIP_PARAM: 'cid',
 };

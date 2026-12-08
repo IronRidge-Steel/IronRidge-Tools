@@ -6,6 +6,7 @@ import {
 } from './spec.js';
 import { applyConstraints, LIMITS, nearestFreePos } from './constraints.js';
 import { getPrice, money, isStub, certInfo, certPriceText, engineNotes } from './price.js';
+import { noteGateSkip } from './gate.js';
 
 const $ = (id) => document.getElementById(id);
 const panel = $('panel');
@@ -18,9 +19,9 @@ let viewerQueued = false;
 // ---------- 3D (loaded after the UI so controls show immediately) ----------
 import('./scene.js').then(({ createViewer }) => {
   viewer = createViewer($('viewer'), { onDrag: dragOpening, onSelect: selectOpening });
-  $('loading').remove();
+  $('loading')?.remove();
   viewer.update(current.spec);
-  $('views').addEventListener('click', (e) => {
+  $('views')?.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
     if (b.id === 'frame-toggle') {
@@ -30,7 +31,8 @@ import('./scene.js').then(({ createViewer }) => {
     } else viewer.setView(b.dataset.view);
   });
 }).catch((e) => {
-  $('loading').textContent = 'The 3D view could not load on this device. Your options below still work.';
+  const ld = $('loading');
+  if (ld) ld.textContent = 'The 3D view could not load on this device. Your options below still work.';
   console.error(e);
 });
 
@@ -91,13 +93,13 @@ function schedulePrice() {
       const r = await getPrice(current.spec, { signal: priceCtl.signal });
       $('price').textContent = money(r.total);
       // The deposit is the number that matters most to us: show it whenever the engine sends it.
-      $('price-dep').textContent = typeof r.deposit === 'number' ? `${money(r.deposit)} deposit to order` : '';
+      if ($('price-dep')) $('price-dep').textContent = typeof r.deposit === 'number' ? `${money(r.deposit)} deposit to order` : '';
       $('price-label').textContent = r.demo ? 'DEMO price (not real)' : 'Installed price';
       applyEngineExtras(r);
     } catch (e) {
       if (e.name === 'AbortError') return;
       $('price').textContent = '—';
-      $('price-dep').textContent = '';
+      if ($('price-dep')) $('price-dep').textContent = '';
       applyEngineExtras(null);
       $('price-label').textContent = 'Price unavailable right now';
     }
@@ -336,4 +338,5 @@ function toast(msg) {
 }
 
 if (isStub()) $('demo').hidden = false;
+noteGateSkip(); // a Sam link keeps skipping the quote gate after the builder rewrites the URL
 commit();

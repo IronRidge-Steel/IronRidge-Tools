@@ -5,6 +5,7 @@ import { COLORS, ROOFS, WALLS, WALL_STATES, parseSpec, specToQuery, openingLabel
 import { applyConstraints, wallName } from './constraints.js';
 import { getPrice, money, isStub, certInfo, engineNotes } from './price.js';
 import { renderFinance } from './finance.js';
+import { noteGateSkip, gateRequired, showGate } from './gate.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -206,6 +207,12 @@ async function accept() {
 
 (async () => {
   showFallbackRender(); // draw the 3D still right away; swapped for engine renders if they arrive
+  noteGateSkip();
+  if (gateRequired()) {
+    // Off by default (CONFIG.QUOTE_GATE). When on, the price waits for name + email.
+    await showGate($('q-price'), { ref: quoteRef(query), onSubmitPayload: { spec: specToPricePayload(spec) } });
+    $('q-price').innerHTML = '<div class="swatch-name">Getting your price…</div>';
+  }
   let r = null;
   try {
     r = await getPrice(spec);

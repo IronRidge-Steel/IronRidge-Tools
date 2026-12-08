@@ -188,6 +188,10 @@ table.lines tr.optional td { color: var(--muted); font-style: italic; }
 .fin-cta { display: block; margin: 12px 0 8px; }
 .fin-legal { font-size: 11px; color: var(--muted); margin: 0; }
 .fin-ez small { display: block; }
+.gate { border: 1px solid var(--line); border-radius: 8px; padding: 14px; display: grid; gap: 10px; }
+.gate label { display: grid; gap: 4px; font-size: 14px; font-weight: 600; }
+.gate input { padding: 10px; border: 1px solid var(--line); border-radius: 6px; font-weight: 400; }
+.gate-msg { font-size: 13px; color: var(--err); margin: 0; min-height: 1em; }
 .accept { margin-top: 24px; padding: 16px; border-radius: 10px; background: var(--bg); text-align: center; }
 .accept .btn { width: 100%; max-width: 360px; font-size: 16px; padding: 14px; }
 .accept p { font-size: 12px; color: var(--muted); margin: 8px 0 0; }
