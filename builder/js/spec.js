@@ -40,7 +40,12 @@ export const DEFAULT_SPEC = {
   ops: [{ t: 'R', wall: 'F', w: 10, h: 8, pos: null }, { t: 'W', wall: 'R', w: 3, h: 80 / 12, pos: null }],
   ga: 14, rc: 'pewter-gray', wc: 'white', tc: 'pewter-gray', wn: '',
   region: 'NC', slab: false, zip: '', promo: '',
+  mfr: '', // manufacturer slug (e.g. 'cci'); empty = engine picks the default for the ZIP
+  cert: '', // certification tier id from the engine's cert_options; empty = tier included for the ZIP
 };
+
+// Engine-supplied ids (mfr, cert): short slugs only, never free text.
+const slug = (v) => (v || '').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 24);
 
 const WALL_ALIASES = { o: 'o', open: 'o', p: 'p', partial: 'p', c: 'c', closed: 'c', enclosed: 'c' };
 const ROOF_ALIASES = { reg: 'reg', regular: 'reg', boxed: 'boxed', 'boxed-eave': 'boxed', vert: 'vert', vertical: 'vert' };
@@ -126,6 +131,8 @@ export function parseSpec(search) {
   spec.slab = ['1', 'true', 'yes'].includes((q.get('slab') || '').toLowerCase());
   spec.zip = (q.get('zip') || '').replace(/[^\d-]/g, '').slice(0, 10);
   spec.promo = (q.get('promo') || '').slice(0, 40);
+  spec.mfr = slug(q.get('mfr'));
+  spec.cert = slug(q.get('cert'));
   return spec;
 }
 
@@ -140,6 +147,8 @@ export function specToQuery(spec) {
     ['ga', spec.ga], ['region', spec.region], ['slab', spec.slab ? 1 : 0],
   ];
   if (spec.ori === 'side') pairs.push(['ori', 'side']);
+  if (spec.mfr) pairs.push(['mfr', spec.mfr]);
+  if (spec.cert) pairs.push(['cert', spec.cert]);
   if (spec.zip) pairs.push(['zip', spec.zip]);
   if (spec.promo) pairs.push(['promo', spec.promo]);
   return pairs.filter(([k, v]) => v !== '' || k === 'op').map(([k, v]) => `${k}=${enc(v)}`).join('&');
@@ -155,6 +164,7 @@ export function specToPricePayload(spec, extra = {}) {
     openings: spec.ops.map((o) => ({ type: o.t, wall: o.wall, width_ft: o.w, height_ft: o.h, pos_ft: o.pos })),
     rc: spec.rc, wc: spec.wc, tc: spec.tc, wn: spec.wn, ga: spec.ga,
     slab: spec.slab, region: spec.region, zip: spec.zip, promo_code: spec.promo || undefined,
+    mfr: spec.mfr || undefined, cert: spec.cert || undefined,
     ...extra,
   };
 }

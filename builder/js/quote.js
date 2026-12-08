@@ -3,7 +3,7 @@
 import { CONFIG } from './config.js';
 import { COLORS, ROOFS, WALLS, WALL_STATES, parseSpec, specToQuery, openingLabel, specToPricePayload } from './spec.js';
 import { applyConstraints, wallName } from './constraints.js';
-import { getPrice, money, isStub } from './price.js';
+import { getPrice, money, isStub, certInfo, engineNotes } from './price.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -15,7 +15,6 @@ if (isStub()) $('demo').hidden = false;
 
 $('q-title').textContent = `${spec.w}' x ${spec.l}' x ${spec.h}' ${ROOFS[spec.roof]} Roof Building`;
 const today = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
-$('q-meta').innerHTML = `Prepared ${today}<br>${esc(CONFIG.CERT[spec.region] || '')}`;
 
 // ---------- spec summary ----------
 const colorName = (k) => (k ? COLORS[k].name : 'None');
@@ -34,9 +33,18 @@ const rows = [
 ];
 if (spec.zip) rows.push(['Install ZIP', spec.zip]);
 for (const o of spec.ops.filter((x) => x._ok)) rows.push([openingLabel(o), wallName(o.wall)]);
-$('q-spec').innerHTML = rows.map(([a, b]) => `<div><span>${esc(a)}</span><span>${esc(b)}</span></div>`).join('');
-// Errors show too, so a door that was left off (no room, too tall) is never silently missing.
-$('q-notes').innerHTML = notes.map((n) => `<li class="${n.level}">${esc(n.text)}</li>`).join('');
+
+// Spec grid + notes; re-drawn once the price arrives, to add the certification tier and engine messages.
+function renderSpec(r = null) {
+  const c = r ? certInfo(r) : null;
+  const all = c ? [...rows, ['Certification', c.selected.label]] : rows;
+  $('q-spec').innerHTML = all.map(([a, b]) => `<div><span>${esc(a)}</span><span>${esc(b)}</span></div>`).join('');
+  // Errors show too, so a door that was left off (no room, too tall) is never silently missing.
+  $('q-notes').innerHTML = notes.concat(r ? engineNotes(r) : [])
+    .map((n) => `<li class="${n.level}">${esc(n.text)}</li>`).join('');
+  $('q-meta').innerHTML = `Prepared ${today}<br>${esc(c ? `Certified: ${c.selected.label}` : (CONFIG.CERT[spec.region] || ''))}`;
+}
+renderSpec();
 
 // ---------- renders ----------
 // Prefer the engine's server-side renders; fall back to a still frame from the 3D model.
@@ -90,7 +98,8 @@ function renderPrice(r) {
     ${r.valid_until ? `<div class="swatch-name">Price valid until ${esc(r.valid_until)}. Tax added at order.</div>` : ''}
     <h3>Payment schedule</h3>
     <div class="sched">
-      <div class="card"><small>${esc(depositLabel)}</small><b>${money(r.deposit)}</b></div>      <div class="card"><small>Balance due at install</small><b>${money(balance)}</b></div>
+      <div class="card"><small>${esc(depositLabel)}</small><b>${money(r.deposit)}</b></div>
+      <div class="card"><small>Balance due at install</small><b>${money(balance)}</b></div>
     </div>
     ${fin ? `<h3>Financing options</h3><div class="fin">${fin}</div>` : ''}
     <div class="accept">
@@ -137,6 +146,7 @@ async function accept() {
   let r = null;
   try {
     r = await getPrice(spec);
+    renderSpec(r);
     renderPrice(r);
   } catch (e) {
     $('q-price').innerHTML = `<div class="q-error">We couldn't load your price right now. Please refresh, or contact your IronRidge rep.</div>`;

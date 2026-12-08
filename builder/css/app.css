@@ -93,6 +93,13 @@ button { cursor: pointer; }
 .notes .warn { background: #fff4df; color: var(--warn); }
 .notes .error { background: #fdeceb; color: var(--err); }
 
+.cert-list { display: grid; gap: 6px; }
+.cert-opt {
+  display: flex; justify-content: space-between; align-items: center; gap: 10px; text-align: left;
+  border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 10px 12px; font-size: 14px;
+}
+.cert-opt small { color: var(--muted); white-space: nowrap; font-size: 12px; }
+.cert-opt.on { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); font-weight: 600; }
 .check { display: flex; align-items: center; gap: 8px; font-size: 14px; }
 .check input { width: 20px; height: 20px; accent-color: var(--red); }
 input.zip { width: 110px; padding: 8px; border: 1px solid var(--line); border-radius: 6px; }

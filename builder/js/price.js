@@ -28,6 +28,31 @@ export async function getPrice(spec, { signal } = {}) {
   return res.json();
 }
 
+// Certification tiers, only when the engine sends them (otherwise the page keeps the static region chip).
+// Returns { options, selected } or null.
+export function certInfo(r) {
+  const options = Array.isArray(r?.cert_options)
+    ? r.cert_options.filter((c) => c && typeof c.id === 'string' && typeof c.label === 'string') : [];
+  if (!options.length) return null;
+  const selected = options.find((c) => c.id === r.cert_selected) || options.find((c) => c.included) || options[0];
+  return { options, selected };
+}
+
+// What a tier costs on top, as the engine said it: "Included", "+$812.00", or its price note.
+export function certPriceText(c) {
+  if (c.included) return 'Included';
+  if (typeof c.price_delta === 'number') return c.price_delta === 0 ? 'No extra cost' : `+${money(c.price_delta)}`;
+  return c.price_note || 'Priced on official quote';
+}
+
+// Engine messages ({level, text}) for the notes list, sanitized to the levels the page styles.
+export function engineNotes(r) {
+  if (!Array.isArray(r?.messages)) return [];
+  return r.messages
+    .filter((m) => m && typeof m.text === 'string')
+    .map((m) => ({ level: ['info', 'warn', 'error'].includes(m.level) ? m.level : 'info', text: m.text }));
+}
+
 export function money(v) {
   if (typeof v !== 'number' || !Number.isFinite(v)) return '—';
   return v.toLocaleString('en-US', { style: 'currency', currency: 'USD' });

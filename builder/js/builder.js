@@ -5,7 +5,7 @@ import {
   parseSpec, specToQuery, openingLabel,
 } from './spec.js';
 import { applyConstraints, LIMITS, nearestFreePos } from './constraints.js';
-import { getPrice, money, isStub } from './price.js';
+import { getPrice, money, isStub, certInfo, certPriceText, engineNotes } from './price.js';
 
 const $ = (id) => document.getElementById(id);
 const panel = $('panel');
@@ -72,7 +72,7 @@ function commit({ rerender = true } = {}) {
   history.replaceState(null, '', `?${q}`);
   $('to-quote').href = `quote.html?${q}`;
   $('dims').textContent = `${state.w}' x ${state.l}' x ${state.h}'`;
-  $('cert').textContent = CONFIG.CERT[state.region] || '';
+  $('cert').textContent = certChipText();
   draw3D();
   schedulePrice();
   if (rerender) renderPanel();
@@ -93,13 +93,53 @@ function schedulePrice() {
       // The deposit is the number that matters most to us: show it whenever the engine sends it.
       $('price-dep').textContent = typeof r.deposit === 'number' ? `${money(r.deposit)} deposit to order` : '';
       $('price-label').textContent = r.demo ? 'DEMO price (not real)' : 'Installed price';
+      applyEngineExtras(r);
     } catch (e) {
       if (e.name === 'AbortError') return;
       $('price').textContent = '—';
       $('price-dep').textContent = '';
+      applyEngineExtras(null);
       $('price-label').textContent = 'Price unavailable right now';
     }
   }, CONFIG.PRICE_DEBOUNCE_MS);
+}
+
+// ---------- certification tiers + engine messages (both come from the /price response) ----------
+let cert = null; // { options, selected } when the engine sends cert_options
+let engineMsgs = [];
+
+function certChipText() {
+  return cert ? `Certified: ${cert.selected.label}` : (CONFIG.CERT[state.region] || '');
+}
+
+function applyEngineExtras(r) {
+  cert = r ? certInfo(r) : null;
+  engineMsgs = r ? engineNotes(r) : [];
+  if (cert) {
+    // The engine falls back to the included tier when the requested one isn't offered for this ZIP;
+    // make the link match what was actually priced.
+    const want = cert.selected.included ? '' : cert.selected.id;
+    if (state.cert !== want && !(state.cert === cert.selected.id)) {
+      state.cert = want;
+      history.replaceState(null, '', `?${specToQuery(state)}`);
+      $('to-quote').href = `quote.html?${specToQuery(state)}`;
+    }
+  }
+  $('cert').textContent = certChipText();
+  renderCert();
+  renderNotes();
+}
+
+function renderCert() {
+  const box = $('cert-box');
+  if (!box) return;
+  if (!cert) { box.innerHTML = ''; return; }
+  box.innerHTML = `<div class="lbl" style="margin:10px 0 6px">Certification</div>
+    <div class="cert-list" role="radiogroup" aria-label="Certification">${cert.options.map((c) => {
+      const on = c.id === cert.selected.id;
+      return `<button type="button" role="radio" aria-checked="${on}" class="cert-opt ${on ? 'on' : ''}" data-cert="${esc(c.id)}">
+        <span>${esc(c.label)}</span><small>${esc(certPriceText(c))}</small></button>`;
+    }).join('')}</div>`;
 }
 
 // ---------- panel ----------
@@ -161,7 +201,7 @@ function openingCard(o, i) {
 
 function renderNotes() {
   const el = $('notes');
-  if (el) el.innerHTML = current.notes.map((n) => `<li class="${n.level}">${esc(n.text)}</li>`).join('');
+  if (el) el.innerHTML = current.notes.concat(engineMsgs).map((n) => `<li class="${n.level}">${esc(n.text)}</li>`).join('');
 }
 
 function renderPanel() {
@@ -200,8 +240,10 @@ function renderPanel() {
     <div class="row"><span class="lbl">Faces road</span>${seg('ori', { end: 'Gable end', side: 'Side' }, state.ori)}</div>
     <div class="row"><label class="check"><input type="checkbox" id="slab" ${state.slab ? 'checked' : ''}> Add concrete slab</label></div>
     <div class="row"><label for="zip">ZIP</label><input class="zip" id="zip" inputmode="numeric" maxlength="5" value="${esc(state.zip)}" placeholder="Install ZIP"></div>
+    <div id="cert-box"></div>
   </section>`;
   renderNotes();
+  renderCert();
   panel.scrollTop = top;
 }
 
@@ -223,6 +265,10 @@ panel.addEventListener('click', (e) => {
     else state[d.set] = d.set === 'ga' ? +d.v : d.v;
   } else if (d.color) {
     state[d.color] = d.v;
+  } else if (d.cert != null) {
+    const c = cert?.options.find((x) => x.id === d.cert);
+    state.cert = !c || c.included ? '' : c.id;
+    if (c) cert.selected = c; // show the pick right away; the re-price confirms it
   } else if (d.add) {
     const t = d.add;
     const wall = Object.keys(WALLS).find((k) => state.walls[k] === 'c') || 'F';

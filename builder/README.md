@@ -30,6 +30,8 @@ Builder: `.../builder/?<params>`. Quote: `.../builder/quote.html?<same params>`.
 | `slab` | `1` = concrete slab | 0 |
 | `ori` | `side` = side faces the road (default: gable end) | |
 | `zip`, `promo` | passed to the price engine | |
+| `mfr` | manufacturer slug, e.g. `cci`. Empty = engine's default for the ZIP | |
+| `cert` | certification tier id from the engine's `cert_options`. Empty = tier included for the ZIP | |
 
 Openings, `TYPE:WALL:SIZE[:POS]`:
 - TYPE: `R` roll-up, `W` walk-in, `N` window, `F` frameout
@@ -54,6 +56,12 @@ The URL keys above, plus `openings` (parsed array: `type, wall, width_ft, height
   to cover at order (Shane, 2026-12-07), so the page does not show one
 - `financing`: `{ <key>: { label, monthly?, term_months?, note? } }`. `monthly` is optional, and the page never
   invents one
+- `mfr`: echoed back. The page never shows a manufacturer name (no `mfr_label`, a policy call)
+- `cert_options: [{ id, label, wind_mph, snow_psf, included, price_delta, price_note? }]` + `cert_selected`.
+  `price_delta` is in dollars from the engine; `null` + `price_note` = selectable, no live price. An upgrade comes
+  back as its own `line_items` entry. An invalid `cert` falls back to the included tier with a message, and the
+  page rewrites the link. Without `cert_options`, the page shows the static region chip from `config.js`
+- `messages: [{ level: info|warn|error, text }]`: shown in the page's notes list
 
 Openings that would overlap are slid into free space (with a note), or left off when there's no room, so the
 page never draws or quotes an impossible building.
