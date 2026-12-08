@@ -48,10 +48,10 @@ The URL keys above, plus `openings` (parsed array: `type, wall, width_ft, height
 `promo_code`. The page reads (confirmed with Hermes 2026-12-07):
 
 - `total`, `deposit`, `balance_due`, `line_items[]`, `concrete_option`, `valid_until`, `render_urls[]`
-- `deposit_pct` (optional): shown in the deposit label. Without it the label shows no %, because deposits
-  differ by manufacturer
-- `scheduling_payment` (optional): a number or `{ amount, label }`, e.g. CCI $15k+ orders. Shown between deposit
-  and balance
+- `deposit_pct`: the manufacturer's deposit % (CCI 17%; other lines differ, and Sam picks the manufacturer by
+  state). It's shown in the deposit label. The engine computes the deposit, not the page
+- The payment schedule is just deposit now + balance at install. A scheduling-time payment is left for the rep
+  to cover at order (Shane, 2026-12-07), so the page does not show one
 - `financing`: `{ <key>: { label, monthly?, term_months?, note? } }`. `monthly` is optional, and the page never
   invents one
 

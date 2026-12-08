@@ -1,7 +1,7 @@
 // Price client. The page never prices: it asks the engine (POST /price) and renders the answer.
 // Contract (assumed, confirm with Hermes):
 //   request:  spec payload (see specToPricePayload), optional dry_run: true
-//   response: { total, deposit, deposit_pct?, scheduling_payment?, balance_due, line_items: [{label, amount}],
+//   response: { total, deposit, deposit_pct, balance_due, line_items: [{label, amount}],
 //               concrete_option: {sqft, price}, financing: {...}, valid_until, render_urls: [...] }
 import { CONFIG } from './config.js';
 import { specToPricePayload } from './spec.js';

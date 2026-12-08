@@ -28,11 +28,19 @@
   </header>
   <div class="viewer" id="viewer">
     <div class="loading" id="loading">Loading your building…</div>
+    <div class="views" id="views" role="group" aria-label="Camera views">
+      <button type="button" data-view="front">Front</button>
+      <button type="button" data-view="right">Right</button>
+      <button type="button" data-view="back">Back</button>
+      <button type="button" data-view="left">Left</button>
+      <button type="button" data-view="fit">Fit</button>
+      <button type="button" id="frame-toggle" aria-pressed="false">Frame</button>
+    </div>
     <div class="cert-chip" id="cert"></div>
   </div>
   <main class="panel" id="panel"></main>
   <footer class="pricebar">
-    <div class="p"><small id="price-label">Your price</small><strong id="price">—</strong></div>
+    <div class="p"><small id="price-label">Your price</small><strong id="price">—</strong><small id="price-dep"></small></div>
     <button class="btn btn-ghost" id="share" type="button">Share</button>
     <a class="btn btn-red" id="to-quote" href="quote.html">See quote</a>
   </footer>

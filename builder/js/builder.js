@@ -20,6 +20,15 @@ import('./scene.js').then(({ createViewer }) => {
   viewer = createViewer($('viewer'), { onDrag: dragOpening, onSelect: selectOpening });
   $('loading').remove();
   viewer.update(current.spec);
+  $('views').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.id === 'frame-toggle') {
+      const on = b.getAttribute('aria-pressed') !== 'true';
+      b.setAttribute('aria-pressed', String(on));
+      viewer.setFrameOnly(on);
+    } else viewer.setView(b.dataset.view);
+  });
 }).catch((e) => {
   $('loading').textContent = 'The 3D view could not load on this device. Your options below still work.';
   console.error(e);
@@ -81,10 +90,13 @@ function schedulePrice() {
     try {
       const r = await getPrice(current.spec, { signal: priceCtl.signal });
       $('price').textContent = money(r.total);
+      // The deposit is the number that matters most to us: show it whenever the engine sends it.
+      $('price-dep').textContent = typeof r.deposit === 'number' ? `${money(r.deposit)} deposit to order` : '';
       $('price-label').textContent = r.demo ? 'DEMO price (not real)' : 'Installed price';
     } catch (e) {
       if (e.name === 'AbortError') return;
       $('price').textContent = '—';
+      $('price-dep').textContent = '';
       $('price-label').textContent = 'Price unavailable right now';
     }
   }, CONFIG.PRICE_DEBOUNCE_MS);

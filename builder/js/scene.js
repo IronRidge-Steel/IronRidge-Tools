@@ -5,7 +5,7 @@ import { COLORS } from './spec.js';
 import { LIMITS, openingBottom } from './constraints.js';
 
 const PITCH = Math.atan(3 / 12); // 3:12 roof pitch
-const STEEL = '#a9adb1';
+const STEEL = '#8b9096'; // galvanized; dark enough to read against the pale ground in Frame view
 const DOOR = '#f2f2f0';
 const GLASS = '#7d9db3';
 const CONCRETE = '#c4c1ba';
@@ -313,7 +313,7 @@ function trimMesh(spec, profile) {
 }
 
 // ---------- build ----------
-function buildBuilding(spec, selected = -1) {
+function buildBuilding(spec, selected = -1, frameOnly = false) {
   const root = new THREE.Group();
   spec._baseY = spec.slab ? SLAB_T : 0;
   const bldg = new THREE.Group();
@@ -321,7 +321,9 @@ function buildBuilding(spec, selected = -1) {
   root.add(bldg);
   const profile = roofProfile(spec);
 
-  bldg.add(frameMesh(spec, profile));
+  const steel = frameMesh(spec, profile);
+  steel.userData.isFrame = true;
+  bldg.add(steel);
   bldg.add(roofMesh(spec, profile));
   for (const wall of ['F', 'B', 'L', 'R']) {
     const frame = wallFrame(spec, wall);
@@ -340,12 +342,40 @@ function buildBuilding(spec, selected = -1) {
   }
   bldg.add(trimMesh(spec, profile));
 
+  // Frame view: only the steel skeleton (and slab/shadow) stays visible.
+  if (frameOnly) bldg.children.forEach((c) => { c.visible = c.userData.isFrame === true; });
+
   if (spec.slab) {
     const slab = new THREE.Mesh(new THREE.BoxGeometry(spec.w + 0.5, SLAB_T, spec._frameL + 0.5), mat(CONCRETE));
     slab.position.y = SLAB_T / 2;
     root.add(slab);
   }
+  root.add(contactShadow(spec));
   return root;
+}
+
+// Soft blurred shadow under the building (cheap stand-in for real shadows; one shared texture).
+let shadowTex = null;
+function contactShadow(spec) {
+  if (!shadowTex) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 256;
+    const g = c.getContext('2d');
+    // Draw the rect far off-canvas and let only its blurred shadow land in view (works on all browsers).
+    g.shadowColor = 'rgba(0,0,0,0.5)';
+    g.shadowBlur = 48;
+    g.shadowOffsetX = 2000;
+    g.fillRect(56 - 2000, 56, 144, 144);
+    shadowTex = new THREE.CanvasTexture(c);
+  }
+  const m = new THREE.Mesh(
+    new THREE.PlaneGeometry(spec.w * 1.7 + 6, spec.l * 1.7 + 6),
+    new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false, fog: false }),
+  );
+  m.rotation.x = -Math.PI / 2;
+  m.position.y = 0.02;
+  m.renderOrder = -1;
+  return m;
 }
 
 function disposeTree(obj) {
@@ -356,6 +386,58 @@ function disposeTree(obj) {
   });
 }
 
+// ---------- environment ----------
+// Pale cloudy sky: vertical gradient plus a few soft cloud blobs (screen-fixed background).
+function skyTexture(horizon) {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 512;
+  const g = c.getContext('2d');
+  const grad = g.createLinearGradient(0, 0, 0, 512);
+  grad.addColorStop(0, '#a9c2d8');
+  grad.addColorStop(0.7, horizon);
+  grad.addColorStop(1, horizon);
+  g.fillStyle = grad; g.fillRect(0, 0, 512, 512);
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 26; i++) {
+    const x = rnd() * 512, y = 30 + rnd() * 220, r = 30 + rnd() * 70;
+    const cg = g.createRadialGradient(x, y, 0, x, y, r);
+    cg.addColorStop(0, 'rgba(255,255,255,0.55)');
+    cg.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = cg;
+    g.beginPath(); g.ellipse(x, y, r * 1.8, r * 0.6, 0, 0, Math.PI * 2); g.fill();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+// Subtle speckled gravel/turf ground, tiled.
+function groundTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d');
+  g.fillStyle = '#c9cbbc'; g.fillRect(0, 0, 128, 128);
+  let seed = 3;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 1400; i++) {
+    const v = 150 + Math.floor(rnd() * 70);
+    g.fillStyle = `rgba(${v},${v + 4},${v - 12},0.55)`;
+    g.fillRect(rnd() * 128, rnd() * 128, 1 + rnd() * 1.5, 1 + rnd() * 1.5);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(160, 160);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
+// Camera directions for the view buttons (building front end faces +z, right side is +x).
+const VIEWS = {
+  front: [0, 0.32, 1], right: [1, 0.32, 0], back: [0, 0.32, -1], left: [-1, 0.32, 0],
+};
+
 // ---------- viewer ----------
 // onDrag(index, wall, posFt) fires while a door/window is dragged; onSelect(index) on grab (-1 on release).
 export function createViewer(container, { interactive = true, preserveDrawingBuffer = false, onDrag, onSelect } = {}) {
@@ -364,15 +446,16 @@ export function createViewer(container, { interactive = true, preserveDrawingBuf
   renderer.localClippingEnabled = true;
   container.appendChild(renderer.domElement);
 
+  const HORIZON = '#e8edf1';
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#dfe6ec');
-  scene.fog = new THREE.Fog('#dfe6ec', 250, 600);
-  scene.add(new THREE.HemisphereLight('#ffffff', '#7d7a6a', 2.0));
+  scene.background = skyTexture(HORIZON);
+  scene.fog = new THREE.Fog(HORIZON, 140, 420);
+  scene.add(new THREE.HemisphereLight('#ffffff', '#8a8578', 2.0));
   const sun = new THREE.DirectionalLight('#ffffff', 1.7);
   sun.position.set(-40, 70, 50);
   scene.add(sun);
 
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(400, 48), new THREE.MeshLambertMaterial({ color: '#b9c4a4' }));
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(400, 48), new THREE.MeshLambertMaterial({ color: '#ffffff', map: groundTexture() }));
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -0.01;
   scene.add(ground);
@@ -385,6 +468,7 @@ export function createViewer(container, { interactive = true, preserveDrawingBuf
   const render = () => renderer.render(scene, camera);
   let lastSpec = null;
   let selected = -1;
+  let frameOnly = false;
 
   // ---------- drag doors & windows ----------
   // Registered before OrbitControls so a grab on an opening turns orbiting off first.
@@ -416,7 +500,8 @@ export function createViewer(container, { interactive = true, preserveDrawingBuf
 
   if (interactive) {
     canvas.addEventListener('pointerdown', (e) => {
-      if (!lastSpec || e.button > 0) return;
+      cancelAnimationFrame(tween); // a touch stops a view glide
+      if (!lastSpec || e.button > 0 || frameOnly) return;
       const p = pick(e);
       if (!p || p.opIndex < 0) return;
       const o = lastSpec.ops[p.opIndex];
@@ -432,7 +517,7 @@ export function createViewer(container, { interactive = true, preserveDrawingBuf
     });
     canvas.addEventListener('pointermove', (e) => {
       if (!drag) {
-        if (e.pointerType === 'mouse') {
+        if (e.pointerType === 'mouse' && !frameOnly) {
           const p = pick(e);
           canvas.style.cursor = p && p.opIndex >= 0 ? 'grab' : '';
         }
@@ -476,25 +561,57 @@ export function createViewer(container, { interactive = true, preserveDrawingBuf
   }
   new ResizeObserver(resize).observe(container);
 
-  function frameCamera(spec) {
+  let tween = 0;
+  // Fit the building from a direction. `animate` glides there (~0.45 s) instead of jumping.
+  function frameCamera(spec, view = null, animate = false) {
     const top = peakY(spec);
     const target = new THREE.Vector3(0, top * 0.4, 0);
-    const dir = spec.ori === 'side' ? new THREE.Vector3(-1, 0.45, 0.45) : new THREE.Vector3(-0.55, 0.42, 1);
+    const dir = view && VIEWS[view] ? new THREE.Vector3(...VIEWS[view])
+      : spec.ori === 'side' ? new THREE.Vector3(-1, 0.45, 0.45) : new THREE.Vector3(-0.55, 0.42, 1);
     dir.normalize();
     // Distance that fits the building's bounding sphere in the narrower FOV.
     const radius = 0.5 * Math.hypot(spec.w, spec.l, top);
     const vfov = THREE.MathUtils.degToRad(camera.fov);
     const hfov = 2 * Math.atan(Math.tan(vfov / 2) * camera.aspect);
     const dist = (radius / Math.sin(Math.min(vfov, hfov) / 2)) * 1.05;
-    camera.position.copy(target).addScaledVector(dir, dist);
-    camera.lookAt(target);
-    if (controls) { controls.target.copy(target); controls.update(); }
+    const endPos = target.clone().addScaledVector(dir, dist);
+    cancelAnimationFrame(tween);
+    if (!animate) {
+      camera.position.copy(endPos);
+      camera.lookAt(target);
+      if (controls) { controls.target.copy(target); controls.update(); }
+      return;
+    }
+    // Glide around the target (spherical interpolation keeps the distance steady).
+    const from = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls ? controls.target : target));
+    const to = new THREE.Spherical().setFromVector3(endPos.clone().sub(target));
+    let dTheta = to.theta - from.theta;
+    if (dTheta > Math.PI) dTheta -= 2 * Math.PI;
+    if (dTheta < -Math.PI) dTheta += 2 * Math.PI;
+    const fromTarget = controls ? controls.target.clone() : target.clone();
+    const t0 = performance.now();
+    const step = (now) => {
+      const k = Math.min(1, (now - t0) / 450);
+      const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+      const s = new THREE.Spherical(
+        from.radius + (to.radius - from.radius) * e,
+        from.phi + (to.phi - from.phi) * e,
+        from.theta + dTheta * e,
+      );
+      const t = fromTarget.clone().lerp(target, e);
+      camera.position.setFromSpherical(s).add(t);
+      camera.lookAt(t);
+      if (controls) { controls.target.copy(t); controls.update(); }
+      render();
+      if (k < 1) tween = requestAnimationFrame(step);
+    };
+    tween = requestAnimationFrame(step);
   }
 
   function update(spec) {
     lastSpec = spec;
     if (model) { scene.remove(model); disposeTree(model); }
-    model = buildBuilding(spec, selected);
+    model = buildBuilding(spec, selected, frameOnly);
     scene.add(model);
     const key = [spec.w, spec.l, spec.h, spec.roof, spec.ori].join('|');
     if (key !== lastKey) {
@@ -511,5 +628,16 @@ export function createViewer(container, { interactive = true, preserveDrawingBuf
     return renderer.domElement.toDataURL(type, quality);
   }
 
-  return { update, snapshot, resize };
+  // View buttons: 'front' | 'right' | 'back' | 'left' | 'fit' (the default 3/4 view).
+  function setView(view) {
+    if (lastSpec) frameCamera(lastSpec, view === 'fit' ? null : view, true);
+  }
+
+  // Frame view hides panels, roof and trim to show the steel skeleton. Doors can't be dragged meanwhile.
+  function setFrameOnly(on) {
+    frameOnly = !!on;
+    if (lastSpec) update(lastSpec);
+  }
+
+  return { update, snapshot, resize, setView, setFrameOnly };
 }

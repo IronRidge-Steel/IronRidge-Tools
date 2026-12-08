@@ -65,15 +65,13 @@ function renderPrice(r) {
   const concrete = !spec.slab && r.concrete_option && typeof r.concrete_option.price === 'number'
     ? `<tr class="optional"><td>Optional: concrete slab, ${spec.w}' x ${spec._frameL}' (${(r.concrete_option.sqft ?? spec._slabSqft).toLocaleString()} sq ft) — not included</td><td class="amt">${money(r.concrete_option.price)}</td></tr>`
     : '';
-  // Optional middle payment (e.g. CCI $15k+ orders: 50% of the remaining balance at scheduling).
-  // Accepts a number or { amount, label }.
-  const sched = typeof r.scheduling_payment === 'number' ? { amount: r.scheduling_payment }
-    : (r.scheduling_payment && typeof r.scheduling_payment.amount === 'number' ? r.scheduling_payment : null);
-  // Balance is the engine's number when it sends one; otherwise total minus the payments above (display only).
+  // Payment schedule is deposit now, balance at install. Any mid-order payment (e.g. at scheduling)
+  // is for the rep to cover when the order is placed, so the quote doesn't show one (Shane, 2026-12-07).
+  // Balance is the engine's number when it sends one; otherwise total minus deposit (display only).
   const balance = typeof r.balance_due === 'number' ? r.balance_due
     : (typeof r.total === 'number' && typeof r.deposit === 'number'
-      ? Math.round((r.total - r.deposit - (sched ? sched.amount : 0)) * 100) / 100 : null);
-  // The deposit % differs by manufacturer, so the label only shows a % the engine sent.
+      ? Math.round((r.total - r.deposit) * 100) / 100 : null);
+  // The deposit % differs by manufacturer (CCI 17%, others vary), so the label shows the % the engine sent.
   const depositLabel = typeof r.deposit_pct === 'number'
     ? `Deposit due at order (${+r.deposit_pct.toFixed(2)}%)` : 'Deposit due at order';
 
@@ -92,9 +90,7 @@ function renderPrice(r) {
     ${r.valid_until ? `<div class="swatch-name">Price valid until ${esc(r.valid_until)}. Tax added at order.</div>` : ''}
     <h3>Payment schedule</h3>
     <div class="sched">
-      <div class="card"><small>${esc(depositLabel)}</small><b>${money(r.deposit)}</b></div>
-      ${sched ? `<div class="card"><small>${esc(sched.label || 'Due at scheduling')}</small><b>${money(sched.amount)}</b></div>` : ''}
-      <div class="card"><small>Balance due at install</small><b>${money(balance)}</b></div>
+      <div class="card"><small>${esc(depositLabel)}</small><b>${money(r.deposit)}</b></div>      <div class="card"><small>Balance due at install</small><b>${money(balance)}</b></div>
     </div>
     ${fin ? `<h3>Financing options</h3><div class="fin">${fin}</div>` : ''}
     <div class="accept">
