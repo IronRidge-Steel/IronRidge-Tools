@@ -4,6 +4,7 @@ import { CONFIG } from './config.js';
 import { COLORS, ROOFS, WALLS, WALL_STATES, parseSpec, specToQuery, openingLabel, specToPricePayload } from './spec.js';
 import { applyConstraints, wallName } from './constraints.js';
 import { getPrice, money, isStub, certInfo, engineNotes } from './price.js';
+import { renderFinance } from './finance.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -150,12 +151,6 @@ function renderPrice(r) {
   const depositLabel = typeof r.deposit_pct === 'number'
     ? `Deposit due at order (${+r.deposit_pct.toFixed(2)}%)` : 'Deposit due at order';
 
-  const fin = Object.values(r.financing || {}).map((f) => `<div class="card">
-      <small>${esc(f.label || 'Financing')}</small>
-      ${typeof f.monthly === 'number' ? `<b>${money(f.monthly)}/mo</b>` : ''}
-      <small>${f.term_months ? `${f.term_months} months` : ''}${f.note ? ` · ${esc(f.note)}` : ''}</small>
-    </div>`).join('');
-
   const addSlab = !spec.slab ? `<a class="btn" href="quote.html?${specToQuery({ ...raw, slab: true })}">Add concrete slab</a>` : '';
 
   $('q-price').innerHTML = `
@@ -168,7 +163,7 @@ function renderPrice(r) {
       <div class="card"><small>${esc(depositLabel)}</small><b>${money(r.deposit)}</b></div>
       <div class="card"><small>Balance due at install</small><b>${money(balance)}</b></div>
     </div>
-    ${fin ? `<h3>Financing options</h3><div class="fin">${fin}</div>` : ''}
+    <h3>Financing options</h3><div class="fin" id="q-fin"></div>
     <div class="accept">
       <button class="btn btn-red" id="accept" type="button">I want this building</button>
       <p>No payment is taken here. A rep will call to confirm details and take your deposit.</p>
@@ -179,6 +174,7 @@ function renderPrice(r) {
       <button class="btn" type="button" onclick="window.print()">Print / save PDF</button>
     </div>`;
   $('accept').addEventListener('click', accept);
+  renderFinance($('q-fin'), r);
 }
 
 async function accept() {

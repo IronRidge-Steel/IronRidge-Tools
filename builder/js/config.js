@@ -21,4 +21,28 @@ export const CONFIG = {
 
   // Debounce for re-pricing while the customer drags sliders (ms).
   PRICE_DEBOUNCE_MS: 500,
+
+  // Financing calculator on the quote page (js/finance.js). Hermes refreshes these when HFS changes its
+  // partner page; nothing here is a price, they're a lender's published "as low as" rates.
+  // If /price ever returns financing.hfs.estimates [{term_years, apr_pct, monthly}], those win and the page
+  // does no math.
+  FINANCE: {
+    HFS: {
+      label: 'HFS Financial',
+      rates: [ // "as low as" teaser rates from our HFS partner page
+        { term_years: 30, apr_pct: 9.62 },
+        { term_years: 20, apr_pct: 7.99 },
+        { term_years: 10, apr_pct: 7.49 },
+      ],
+      rates_checked: '2026-12-07',
+      loan_min: 3000,
+      loan_max: 450000,
+      max_finance_pct: 120, // "up to 120% financing" covers building + concrete
+      prequal_url: 'https://apply.hfsfinancial.net/prequalification?contractor_name=IronRidge%20Steel%20Structures%20-%20Charlotte%2C%20NC&promo_code=6aa8b94f27b27f712fc506f6',
+    },
+    EZPAY: {
+      label: 'EZ Pay rent-to-own',
+      note: 'No credit check. Payment options available. Your rep will confirm the monthly amount.',
+    },
+  },
 };

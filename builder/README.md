@@ -6,6 +6,9 @@ Static site (GitHub Pages, `IronRidge-Tools` repo, under `/builder/`). No backen
 - `quote.html`: formal quote from the same URL params, no builder controls
 - `js/config.js`: switches: `PRICE_MODE` (`stub` | `live`), `PRICE_ENDPOINT`, `ACCEPT_WEBHOOK`, certification text
 - `js/price-stub.js`: **TEMPORARY** fake fixture (12,345.00 etc.). Delete it when the engine's `POST /price` is live
+- `js/finance.js`: the quote page's financing calculator. It's the one deliberate exception to "no money math":
+  loan estimates at HFS's published "as low as" rates (`CONFIG.FINANCE`, which Hermes keeps current). If /price
+  sends `financing.hfs.estimates [{term_years, apr_pct, monthly}]`, those are shown instead and nothing is computed
 - `js/constraints.js`: CCI physical rules (vertical at 35 ft+, lift note, frame = roof − 1 ft, door fit)
 
 Local preview: `python -m http.server 8765 --directory Builder3D`, then open http://localhost:8765/
