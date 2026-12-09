@@ -19,7 +19,7 @@ const FAKE = {
 
 // CCI's real tier labels (per Hermes 2026-12-07) with FAKE price deltas, so the tier picker can be demoed.
 const CERT_OPTIONS = [
-  { id: 'std', label: '150 MPH wind / 35 PSF snow', wind_mph: 150, snow_psf: 35, included: true, price_delta: 0 },
+  { id: 'base', label: '150 MPH wind / 35 PSF snow', wind_mph: 150, snow_psf: 35, included: true, price_delta: 0 },
   { id: 'g40', label: '150 MPH wind / 40 PSF snow (14 ga)', wind_mph: 150, snow_psf: 40, included: false, price_delta: FAKE.cert },
   { id: 'g50', label: '150 MPH wind / 50 PSF snow (12 ga)', wind_mph: 150, snow_psf: 50, included: false, price_delta: null, price_note: 'Priced on official quote' },
 ];
