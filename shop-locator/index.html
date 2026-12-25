@@ -1,10 +1,16 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>IronRidge Shop Locator</title>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
 :root{
-  --bg:#f1efec; --surface:#ffffff; --surface-2:#e9e6e1; --ink:#1b1815; --ink-soft:#615a51;
+  --bg:#f4f2ef; --surface:#ffffff; --surface-2:#ece9e4; --ink:#1b1815; --ink-soft:#615a51;
   --line:#d7d2cb; --brand:#a4322a; --brand-ink:#ffffff;
+  --space-1:8px; --space-2:16px; --space-3:24px; --space-4:32px; --space-5:48px;
   --land:#e2ddd6; --land-line:#cbc4bb; --halo:#ffffff; --land-hover:#d5cdc1;
   --eagle:#2563eb; --carolina:#c2410c; --rb:#0e8f5a; --prime:#7c3aed; --asci:#e11d48; --ncsb:#0891b2; --sbsi:#a16207; --acp:#4d7c0f;
   --shadow:0 1px 2px rgba(30,24,18,.06),0 8px 24px rgba(30,24,18,.08);
@@ -24,16 +30,18 @@
   --shadow:0 1px 2px rgba(0,0,0,.3),0 10px 30px rgba(0,0,0,.4);
 }
 *{box-sizing:border-box}
-body{background:var(--bg);color:var(--ink);font-family:"IBM Plex Sans",system-ui,sans-serif;line-height:1.5;-webkit-font-smoothing:antialiased}
-.wrap{max-width:1020px;margin:0 auto;padding:22px 18px 60px}
-.eyebrow{font-family:"Saira Condensed",sans-serif;font-weight:600;letter-spacing:.16em;text-transform:uppercase;font-size:12px;color:var(--brand)}
-h1{font-family:"Saira Condensed",sans-serif;font-weight:700;font-size:clamp(30px,6vw,44px);line-height:1.02;margin:.15em 0 .1em;text-wrap:balance;letter-spacing:.005em}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"IBM Plex Sans",system-ui,sans-serif;line-height:1.5;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1020px;margin:0 auto;padding:var(--space-3) var(--space-2) var(--space-5)}
+.eyebrow{font-family:"IBM Plex Sans",system-ui,sans-serif;font-weight:600;letter-spacing:.16em;text-transform:uppercase;font-size:12px;color:var(--brand)}
+h1{font-family:"IBM Plex Sans",system-ui,sans-serif;font-weight:700;font-size:clamp(30px,6vw,44px);line-height:1.02;margin:.15em 0 .1em;text-wrap:balance;letter-spacing:.005em}
 .sub{color:var(--ink-soft);max-width:60ch;margin:0}
-.brandbar{height:5px;background:var(--brand);border-radius:99px;width:64px;margin-bottom:16px}
+.topnav{display:flex;justify-content:space-between;align-items:center;gap:var(--space-2);margin-bottom:var(--space-3)}
+.topnav a{color:var(--ink-soft);text-decoration:none;font-size:13px}
+.topnav a:hover{color:var(--ink)}
 
-.filters{display:flex;flex-wrap:wrap;gap:8px;margin:22px 0 14px}
+.filters{display:flex;flex-wrap:wrap;gap:var(--space-1);margin:var(--space-2) 0}
 .chip{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);
-  font-family:"Saira Condensed",sans-serif;font-weight:600;font-size:15px;letter-spacing:.02em;padding:7px 13px;border-radius:99px;cursor:pointer;transition:.15s;line-height:1}
+  font-family:"IBM Plex Sans",system-ui,sans-serif;font-weight:600;font-size:15px;letter-spacing:.02em;padding:7px 13px;border-radius:99px;cursor:pointer;transition:.15s;line-height:1}
 .chip:hover{border-color:var(--ink-soft)}
 .chip .dot{width:11px;height:11px;border-radius:50%;flex:none}
 .chip .ct{font-family:"IBM Plex Mono",monospace;font-size:12px;color:var(--ink-soft);font-weight:500}
@@ -44,13 +52,13 @@ h1{font-family:"Saira Condensed",sans-serif;font-weight:700;font-size:clamp(30px
 
 .mapcard{background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);overflow:hidden}
 .maphead{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:13px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
-.maphead h2{font-family:"Saira Condensed",sans-serif;font-weight:600;font-size:16px;letter-spacing:.03em;text-transform:uppercase;margin:0}
+.maphead h2{font-family:"IBM Plex Sans",system-ui,sans-serif;font-weight:600;font-size:16px;letter-spacing:.03em;text-transform:uppercase;margin:0}
 .maphead .hint{font-size:12.5px;color:var(--ink-soft)}
 .mapbox{padding:6px 8px 2px;position:relative}
 svg#map{width:100%;height:auto;display:block;touch-action:manipulation}
 .state{fill:var(--land);stroke:var(--land-line);stroke-width:.6;stroke-linejoin:round;transition:fill .1s;cursor:default}
 .state:hover,.state.hl{fill:var(--land-hover)}
-.maptip{position:absolute;pointer-events:none;z-index:6;background:var(--ink);color:var(--bg);font-family:"Saira Condensed",sans-serif;font-weight:600;font-size:13px;letter-spacing:.03em;padding:4px 9px;border-radius:7px;transform:translate(-50%,-150%);white-space:nowrap;opacity:0;transition:opacity .12s}
+.maptip{position:absolute;pointer-events:none;z-index:6;background:var(--ink);color:var(--bg);font-family:"IBM Plex Sans",system-ui,sans-serif;font-weight:600;font-size:13px;letter-spacing:.03em;padding:4px 9px;border-radius:7px;transform:translate(-50%,-150%);white-space:nowrap;opacity:0;transition:opacity .12s}
 .maptip.show{opacity:1}
 .pin{cursor:pointer;transition:r .12s}
 .pin circle.core{stroke:var(--halo);stroke-width:1.6}
@@ -61,8 +69,8 @@ svg#map{width:100%;height:auto;display:block;touch-action:manipulation}
 
 .detail{display:flex;gap:14px;align-items:flex-start;padding:14px 16px;border-top:1px solid var(--line);background:var(--surface-2);min-height:64px}
 .detail .swatch{width:14px;height:14px;border-radius:50%;margin-top:4px;flex:none;background:var(--ink-soft)}
-.detail .d-mfr{font-family:"Saira Condensed",sans-serif;font-weight:600;text-transform:uppercase;letter-spacing:.05em;font-size:13px;color:var(--ink-soft)}
-.detail .d-city{font-family:"Saira Condensed",sans-serif;font-weight:700;font-size:21px;line-height:1.1;margin:1px 0 3px}
+.detail .d-mfr{font-family:"IBM Plex Sans",system-ui,sans-serif;font-weight:600;text-transform:uppercase;letter-spacing:.05em;font-size:13px;color:var(--ink-soft)}
+.detail .d-city{font-family:"IBM Plex Sans",system-ui,sans-serif;font-weight:700;font-size:21px;line-height:1.1;margin:1px 0 3px}
 .detail .d-addr{font-family:"IBM Plex Mono",monospace;font-size:13px;color:var(--ink);word-break:break-word}
 .detail .d-note{font-size:12.5px;color:var(--ink-soft);margin-top:3px}
 .detail.empty .d-city,.detail.empty .d-addr,.detail.empty .d-note{display:none}
@@ -71,12 +79,12 @@ svg#map{width:100%;height:auto;display:block;touch-action:manipulation}
 
 .legend{font-family:"IBM Plex Mono",monospace;font-size:11.5px;color:var(--ink-soft)}
 
-h3.dirhead{font-family:"Saira Condensed",sans-serif;font-weight:600;text-transform:uppercase;letter-spacing:.06em;font-size:15px;color:var(--ink-soft);margin:34px 0 12px}
-.dir{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+h3.dirhead{font-family:"IBM Plex Sans",system-ui,sans-serif;font-weight:600;letter-spacing:.02em;font-size:15px;color:var(--ink-soft);margin:var(--space-4) 0 var(--space-2)}
+.dir{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:var(--space-2)}
 .mgroup{border:1px solid var(--line);border-radius:13px;overflow:hidden;background:var(--surface)}
 .mgroup > .mg-head{display:flex;align-items:center;gap:9px;padding:10px 13px;border-bottom:1px solid var(--line);border-left:4px solid var(--ink-soft)}
 .mg-head .dot{width:10px;height:10px;border-radius:50%}
-.mg-head .nm{font-family:"Saira Condensed",sans-serif;font-weight:700;font-size:16px;letter-spacing:.02em}
+.mg-head .nm{font-family:"IBM Plex Sans",system-ui,sans-serif;font-weight:700;font-size:16px;letter-spacing:.02em}
 .mg-head .ct{margin-left:auto;font-family:"IBM Plex Mono",monospace;font-size:11.5px;color:var(--ink-soft)}
 .mg-list{display:flex;flex-direction:column}
 .loc{display:block;width:100%;text-align:left;border:0;background:transparent;color:var(--ink);cursor:pointer;
@@ -85,20 +93,20 @@ h3.dirhead{font-family:"Saira Condensed",sans-serif;font-weight:600;text-transfo
 .loc:hover{background:var(--surface-2)}
 .loc:focus-visible{outline:2px solid var(--brand);outline-offset:-2px}
 .loc.sel{background:var(--surface-2)}
-.loc .lc{font-family:"Saira Condensed",sans-serif;font-weight:600;font-size:15px}
+.loc .lc{font-family:"IBM Plex Sans",system-ui,sans-serif;font-weight:600;font-size:15px}
 .loc .lc .st{color:var(--ink-soft);font-weight:500}
 .loc .la{display:block;font-family:"IBM Plex Mono",monospace;font-size:11.5px;color:var(--ink-soft);margin-top:2px}
 .loc.hidden{display:none}
 .mgroup.hidden{display:none}
 
-.foot{margin-top:30px;padding-top:16px;border-top:1px solid var(--line);font-size:12px;color:var(--ink-soft);line-height:1.6}
+.foot{margin-top:var(--space-4);padding-top:var(--space-2);border-top:1px solid var(--line);font-size:12px;color:var(--ink-soft);line-height:1.6}
 .foot strong{color:var(--ink);font-weight:600}
 /* ZIP locator */
-.locator{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--line);background:var(--surface-2)}
-.locator label{font-family:"Saira Condensed",sans-serif;font-weight:600;text-transform:uppercase;letter-spacing:.05em;font-size:12.5px;color:var(--ink-soft)}
+.locator{display:flex;gap:var(--space-1);align-items:center;flex-wrap:wrap;padding:var(--space-2);border:1px solid var(--line);border-radius:12px;background:var(--surface);margin:0 0 var(--space-2)}
+.locator label{font-family:"IBM Plex Sans",system-ui,sans-serif;font-weight:600;text-transform:uppercase;letter-spacing:.05em;font-size:12.5px;color:var(--ink-soft)}
 .locator input{font-family:"IBM Plex Mono",monospace;font-size:15px;letter-spacing:.08em;width:120px;padding:8px 11px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink)}
 .locator input:focus{outline:2px solid var(--brand);outline-offset:1px;border-color:var(--brand)}
-.locator button{font-family:"Saira Condensed",sans-serif;font-weight:600;font-size:15px;letter-spacing:.02em;padding:8px 15px;border:0;border-radius:9px;background:var(--brand);color:var(--brand-ink);cursor:pointer}
+.locator button{font-family:"IBM Plex Sans",system-ui,sans-serif;font-weight:600;font-size:15px;letter-spacing:.02em;padding:8px 15px;border:0;border-radius:9px;background:var(--brand);color:var(--brand-ink);cursor:pointer}
 .locator button:hover{filter:brightness(1.06)}
 .locator button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .locator .err{font-size:12.5px;color:var(--brand);font-weight:600}
@@ -107,31 +115,53 @@ h3.dirhead{font-family:"Saira Condensed",sans-serif;font-weight:600;text-transfo
 .cust{fill:var(--brand);stroke:var(--halo);stroke-width:2}
 @keyframes custpulse{0%{r:8;opacity:.42}100%{r:22;opacity:0}}
 
-.nearest{margin-top:18px;border:1px solid var(--line);border-radius:14px;background:var(--surface);box-shadow:var(--shadow);overflow:hidden}
+.nearest{margin-top:var(--space-2);border:1px solid var(--line);border-radius:14px;background:var(--surface);box-shadow:var(--shadow);overflow:hidden}
 .nearest .nh{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:12px 15px;border-bottom:1px solid var(--line);flex-wrap:wrap}
-.nearest .nh h3{font-family:"Saira Condensed",sans-serif;font-weight:700;font-size:17px;letter-spacing:.02em;margin:0}
+.nearest .nh h3{font-family:"IBM Plex Sans",system-ui,sans-serif;font-weight:700;font-size:17px;letter-spacing:.02em;margin:0}
 .nearest .nh .loc-sub{font-family:"IBM Plex Mono",monospace;font-size:12px;color:var(--ink-soft)}
 .nrow{display:flex;align-items:center;gap:11px;width:100%;text-align:left;border:0;border-top:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer;padding:10px 15px;font-family:inherit}
 .nrow:first-of-type{border-top:0}
 .nrow:hover{background:var(--surface-2)}
 .nrow:focus-visible{outline:2px solid var(--brand);outline-offset:-2px}
-.nrow .rank{font-family:"Saira Condensed",sans-serif;font-weight:700;font-size:15px;color:var(--ink-soft);width:20px;flex:none;font-variant-numeric:tabular-nums}
+.nrow .rank{font-family:"IBM Plex Sans",system-ui,sans-serif;font-weight:700;font-size:15px;color:var(--ink-soft);width:20px;flex:none;font-variant-numeric:tabular-nums}
 .nrow .dot{width:11px;height:11px;border-radius:50%;flex:none}
 .nrow .who{flex:1;min-width:0}
-.nrow .who .c{display:block;font-family:"Saira Condensed",sans-serif;font-weight:600;font-size:15.5px}
+.nrow .who .c{display:block;font-family:"IBM Plex Sans",system-ui,sans-serif;font-weight:600;font-size:15.5px}
 .nrow .who .c .st{color:var(--ink-soft);font-weight:500}
 .nrow .who .m{display:block;font-size:12px;color:var(--ink-soft)}
 .nrow .mi{font-family:"IBM Plex Mono",monospace;font-size:14px;font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums}
 .nrow .mi small{color:var(--ink-soft);font-weight:400}
 
-@media(prefers-reduced-motion:reduce){*{transition:none!important}.cust-pulse{animation:none}}
-</style>
 
+.locator input.search-expand{width:120px;transition:width .2s ease}
+.locator input.search-expand.is-open,.locator input:focus{width:168px}
+.locator button.is-progress{opacity:.7;pointer-events:none}
+.locator button.is-progress::after{content:" …"}
+.chip[title]{cursor:pointer}
+@media(max-width:640px){
+  .wrap{padding:var(--space-2) var(--space-2) var(--space-4)}
+  .locator{align-items:stretch}
+  .locator input.search-expand,.locator input.search-expand.is-open,.locator input:focus{width:100%}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.cust-pulse{animation:none}.locator input.search-expand{transition:none}}
+</style>
+</head>
+<body>
 <div class="wrap">
-  <div class="brandbar"></div>
-  <div class="eyebrow">IronRidge Steel &middot; Sales Team Tool</div>
+  <div class="topnav">
+    <a href="../" title="Back to IronRidge Rep Tools">Rep Tools</a>
+    <span class="eyebrow">IronRidge Steel &middot; Sales Team Tool</span>
+  </div>
   <h1>Manufacturer Shop Locator</h1>
   <p class="sub">Every shop our manufacturers build from, on one map. Tap a pin or a location to see the address. Filter by manufacturer to see who covers a customer&rsquo;s region.</p>
+
+  <div class="locator locator-top" id="locator-top">
+    <label for="zip">Customer ZIP</label>
+    <input id="zip" inputmode="numeric" maxlength="5" placeholder="e.g. 28204" autocomplete="off" aria-label="Customer ZIP code" title="Enter a 5-digit ZIP to find the closest shop for each manufacturer">
+    <button id="zipbtn" type="button" title="Find the closest shop for this ZIP">Find nearest</button>
+    <button id="zipclr" type="button" class="clr" hidden title="Clear the ZIP search">Clear</button>
+    <span class="err" id="ziperr" role="status"></span>
+  </div>
 
   <div class="filters" id="filters"></div>
 
@@ -139,13 +169,6 @@ h3.dirhead{font-family:"Saira Condensed",sans-serif;font-weight:600;text-transfo
     <div class="maphead">
       <h2>Shop map</h2>
       <span class="hint">Tap a pin, or hover a state &middot; <span class="legend" id="count"></span></span>
-    </div>
-    <div class="locator">
-      <label for="zip">Customer ZIP</label>
-      <input id="zip" inputmode="numeric" maxlength="5" placeholder="e.g. 28204" autocomplete="off" aria-label="Customer ZIP code">
-      <button id="zipbtn" type="button">Find nearest</button>
-      <button id="zipclr" type="button" class="clr" hidden>Clear</button>
-      <span class="err" id="ziperr" role="status"></span>
     </div>
     <div class="mapbox"><svg id="map" viewBox="0 0 960 600" role="img" aria-label="US map of manufacturer shop locations"></svg><div class="maptip" id="maptip" aria-hidden="true"></div></div>
     <div class="detail empty" id="detail">
@@ -225,11 +248,13 @@ svg.selectAll("path.state")
 // filters
 const fWrap=d3.select("#filters");
 fWrap.append("button").attr("class","chip all").attr("data-m","all").attr("aria-pressed","true")
+  .attr("title","Show shops from every manufacturer")
   .html('<span class="dot" style="background:var(--brand)"></span>All shops <span class="ct">'+PLANTS.length+'</span>')
   .on("click",()=>{const on=active.size!==MFRS.length; active.clear(); if(on)MFRS.forEach(m=>active.add(m.id)); sync();});
 MFRS.forEach(m=>{
   const n=PLANTS.filter(p=>p.m===m.id).length;
   fWrap.append("button").attr("class","chip").attr("data-m",m.id).attr("aria-pressed","true")
+    .attr("title","Show or hide "+m.name+" shops on the map and list")
     .html('<span class="dot" style="background:'+COLOR[m.id]+'"></span>'+m.name+' <span class="ct">'+n+'</span>')
     .on("click",()=>{active.has(m.id)?active.delete(m.id):active.add(m.id); if(active.size===0)MFRS.forEach(x=>active.add(x.id)); sync();});
 });
@@ -244,6 +269,7 @@ MFRS.forEach(m=>{
   const list=g.append("div").attr("class","mg-list");
   items.forEach(p=>{
     list.append("button").attr("class","loc").attr("data-i",p.i)
+      .attr("title","Show "+p.city+", "+p.st+" on the map and in the address panel")
       .html('<span class="lc">'+p.city+' <span class="st">'+p.st+'</span></span><span class="la">'+p.addr+'</span>')
       .on("click",()=>select(p.i));
   });
@@ -335,8 +361,24 @@ function sync(){
   document.getElementById("count").textContent=shown+" of "+PLANTS.length+" shown";
   renderNearest();
 }
-document.getElementById("zipbtn").addEventListener("click",locate);
+document.getElementById("zipbtn").addEventListener("click",function(){
+  const btn=this;
+  btn.classList.add("is-progress");
+  locate();
+  btn.classList.remove("is-progress");
+});
 document.getElementById("zipclr").addEventListener("click",clearZip);
 document.getElementById("zip").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();locate();}});
+(function(){
+  const input=document.getElementById("zip");
+  input.classList.add("search-expand");
+  const syncOpen=()=>input.classList.toggle("is-open", document.activeElement===input || !!input.value);
+  input.addEventListener("focus",syncOpen);
+  input.addEventListener("blur",syncOpen);
+  input.addEventListener("input",syncOpen);
+  syncOpen();
+})();
 sync();
 </script>
+</body>
+</html>

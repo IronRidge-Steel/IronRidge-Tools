@@ -27,22 +27,25 @@
     <div class="dims" id="dims"></div>
   </header>
   <div class="viewer" id="viewer">
-    <div class="loading" id="loading">Loading your building…</div>
+    <div class="loading" id="loading">
+      <div class="skel" aria-hidden="true"><span></span><span></span><span></span></div>
+      <div>Loading your building…</div>
+    </div>
     <div class="views" id="views" role="group" aria-label="Camera views">
-      <button type="button" data-view="front">Front</button>
-      <button type="button" data-view="right">Right</button>
-      <button type="button" data-view="back">Back</button>
-      <button type="button" data-view="left">Left</button>
-      <button type="button" data-view="fit">Fit</button>
-      <button type="button" id="frame-toggle" aria-pressed="false">Frame</button>
+      <button type="button" data-view="front" title="Look at the front end of the building">Front</button>
+      <button type="button" data-view="right" title="Look at the right side of the building">Right</button>
+      <button type="button" data-view="back" title="Look at the back end of the building">Back</button>
+      <button type="button" data-view="left" title="Look at the left side of the building">Left</button>
+      <button type="button" data-view="fit" title="Fit the whole building in view">Fit</button>
+      <button type="button" id="frame-toggle" aria-pressed="false" title="Show only the steel frame">Frame</button>
     </div>
     <div class="cert-chip" id="cert"></div>
   </div>
   <main class="panel" id="panel"></main>
   <footer class="pricebar">
     <div class="p"><small id="price-label">Your price</small><strong id="price">—</strong><small id="price-dep"></small></div>
-    <button class="btn btn-ghost" id="share" type="button">Share</button>
-    <a class="btn btn-red" id="to-quote" href="quote.html">See quote</a>
+    <button class="btn btn-ghost" id="share" type="button" title="Share or copy this building link">Share</button>
+    <a class="btn btn-red magnetic" id="to-quote" href="quote.html" title="Open the formal quote for this building">See quote</a>
   </footer>
 </div>
 <div class="toast" id="toast"></div>

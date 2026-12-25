@@ -9,7 +9,7 @@ Static site (GitHub Pages, `IronRidge-Tools` repo, under `/builder/`). No backen
 - `js/finance.js`: the quote page's financing calculator. It's the one deliberate exception to "no money math":
   loan estimates at HFS's published "as low as" rates (`CONFIG.FINANCE`, which Hermes keeps current). If /price
   sends `financing.hfs.estimates [{term_years, apr_pct, monthly}]`, those are shown instead and nothing is computed
-- `js/constraints.js`: CCI physical rules (vertical at 35 ft+, lift note, frame = roof − 1 ft, door fit)
+- `js/constraints.js`: CCI physical rules (vertical at 35 ft+, lift note, roof = frame + 1 ft, door fit)
 
 Local preview: `python -m http.server 8765 --directory Builder3D`, then open http://localhost:8765/
 
@@ -20,7 +20,7 @@ Builder: `.../builder/?<params>`. Quote: `.../builder/quote.html?<same params>`.
 | Param | Values | Default |
 |---|---|---|
 | `w` | width ft, 12–100 | 24 |
-| `l` | roof length ft, 20–100, rounds to 5 | 30 |
+| `l` | building / frame length ft, 20–100, rounds to 5. Roof is 1 ft longer | 30 |
 | `h` | side height ft, 6–20 | 10 |
 | `roof` | `reg` \| `boxed` \| `vert` (35 ft+ wide is forced to `vert`) | `vert` |
 | `enc` | shortcut for all four walls: `open` \| `partial` \| `closed` | |

@@ -6,6 +6,7 @@ import { applyConstraints, wallName } from './constraints.js';
 import { getPrice, money, isStub, certInfo, engineNotes } from './price.js';
 import { renderFinance } from './finance.js';
 import { noteGateSkip, gateRequired, showGate } from './gate.js';
+import { magnetic } from './motion.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -24,7 +25,7 @@ const rows = [
   ['Size (W x L x H)', `${spec.w}' x ${spec.l}' x ${spec.h}'`],
   ['Roof style', ROOFS[spec.roof]],
   ['Frame', `${spec.ga} gauge`],
-  ['Frame length', `${spec._frameL}' (roof ${spec.l}')`],
+  ['Frame length', `${spec._frameL}' (roof ${spec._roofL}')`],
   ...Object.entries(WALLS).map(([k, v]) => [v, WALL_STATES[spec.walls[k]]]),
   ['Roof color', colorName(spec.rc)],
   ['Wall color', colorName(spec.wc)],
@@ -152,7 +153,7 @@ function renderPrice(r) {
   const depositLabel = typeof r.deposit_pct === 'number'
     ? `Deposit due at order (${+r.deposit_pct.toFixed(2)}%)` : 'Deposit due at order';
 
-  const addSlab = !spec.slab ? `<a class="btn" href="quote.html?${specToQuery({ ...raw, slab: true })}">Add concrete slab</a>` : '';
+  const addSlab = !spec.slab ? `<a class="btn" href="quote.html?${specToQuery({ ...raw, slab: true })}" title="Open this quote again with the concrete slab included">Add concrete slab</a>` : '';
 
   $('q-price').innerHTML = `
     <table class="lines">${lines}${concrete}
@@ -166,15 +167,16 @@ function renderPrice(r) {
     </div>
     <h3>Financing options</h3><div class="fin" id="q-fin"></div>
     <div class="accept">
-      <button class="btn btn-red" id="accept" type="button">I want this building</button>
+      <button class="btn btn-red magnetic" id="accept" type="button" title="Tell your rep you want this building. No payment is taken here.">I want this building</button>
       <p>No payment is taken here. A rep will call to confirm details and take your deposit.</p>
     </div>
     <div class="q-actions">
-      <a class="btn" href="index.html?${query}">Customize in 3D</a>
+      <a class="btn" href="index.html?${query}" title="Return to the 3D builder with this same building">Customize in 3D</a>
       ${addSlab}
-      <button class="btn" type="button" onclick="window.print()">Print / save PDF</button>
+      <button class="btn" type="button" onclick="window.print()" title="Print this quote or save it as a PDF">Print / save PDF</button>
     </div>`;
   $('accept').addEventListener('click', accept);
+  magnetic($('accept'));
   renderFinance($('q-fin'), r);
 }
 

@@ -8,7 +8,7 @@ export const LIMITS = {
   liftWidthOver: 30, // ft
   liftHeightOver: 14, // ft (brief: "14-15 ft tall")
   liftDoorAt: 12, // ft, roll-up width or height (ASSUMPTION: "big doors")
-  frameShorterBy: 1, // ft: frame is ~1 ft shorter than the roof length
+  roofLongerBy: 1, // ft: roof is 1 ft longer than the stated building / frame length
   wainscot: 3, // ft
   doorHeadroom: 1, // ft between top of a roll-up/frameout and the eave (ASSUMPTION)
   edgeGap: 0.5, // ft min between an opening and a wall edge / another opening (ASSUMPTION)
@@ -18,7 +18,7 @@ export const LIMITS = {
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
 export function wallLength(spec, wall) {
-  return wall === 'F' || wall === 'B' ? spec.w : spec.l - LIMITS.frameShorterBy;
+  return wall === 'F' || wall === 'B' ? spec.w : spec.l;
 }
 
 export function openingBottom(o) {
@@ -102,10 +102,11 @@ export function applyConstraints(input) {
   }
   if (lift.length) note('warn', `A lift is required on site for install (${lift.join(', ')}).`);
 
-  const frameL = spec.l - LIMITS.frameShorterBy;
+  const frameL = spec.l;
   spec._frameL = frameL;
+  spec._roofL = frameL + LIMITS.roofLongerBy;
   spec._slabSqft = spec.w * frameL;
-  if (spec.slab) note('info', `Concrete slab sized to the frame: ${spec.w} x ${frameL} ft (${spec._slabSqft.toLocaleString()} sq ft). The roof is ~1 ft longer than the frame.`);
+  if (spec.slab) note('info', `Concrete slab sized to the frame: ${spec.w} x ${frameL} ft (${spec._slabSqft.toLocaleString()} sq ft). The roof is 1 ft longer than the frame.`);
 
   return { spec, notes };
 }

@@ -7,6 +7,7 @@ import {
 import { applyConstraints, LIMITS, nearestFreePos } from './constraints.js';
 import { getPrice, money, isStub, certInfo, certPriceText, engineNotes } from './price.js';
 import { noteGateSkip } from './gate.js';
+import { magnetic, pillGlide, holdConfirm, searchExpand, squash } from './motion.js';
 
 const $ = (id) => document.getElementById(id);
 const panel = $('panel');
@@ -27,6 +28,7 @@ import('./scene.js').then(({ createViewer }) => {
     if (b.id === 'frame-toggle') {
       const on = b.getAttribute('aria-pressed') !== 'true';
       b.setAttribute('aria-pressed', String(on));
+      squash(b);
       viewer.setFrameOnly(on);
     } else viewer.setView(b.dataset.view);
   });
@@ -86,6 +88,7 @@ let priceTimer = 0, priceCtl = null;
 function schedulePrice() {
   clearTimeout(priceTimer);
   $('price-label').textContent = 'Updating price…';
+  document.querySelector('.pricebar')?.classList.add('is-updating');
   priceTimer = setTimeout(async () => {
     priceCtl?.abort();
     priceCtl = new AbortController();
@@ -96,12 +99,14 @@ function schedulePrice() {
       if ($('price-dep')) $('price-dep').textContent = typeof r.deposit === 'number' ? `${money(r.deposit)} deposit to order` : '';
       $('price-label').textContent = r.demo ? 'DEMO price (not real)' : 'Installed price';
       applyEngineExtras(r);
+      document.querySelector('.pricebar')?.classList.remove('is-updating');
     } catch (e) {
       if (e.name === 'AbortError') return;
       $('price').textContent = '—';
       if ($('price-dep')) $('price-dep').textContent = '';
       applyEngineExtras(null);
       $('price-label').textContent = 'Price unavailable right now';
+      document.querySelector('.pricebar')?.classList.remove('is-updating');
     }
   }, CONFIG.PRICE_DEBOUNCE_MS);
 }
@@ -148,7 +153,8 @@ function renderCert() {
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 function stepper(key, label, min, max, step, unit = 'ft') {
-  return `<div class="row"><label for="r-${key}">${label}</label>
+  const hint = key === 'l' ? ' title="Adjusts the building length"' : ` title="Adjusts the building ${label.toLowerCase()}"`;
+  return `<div class="row"><label for="r-${key}"${hint}>${label}</label>
     <div class="stepper">
       <button type="button" data-step="${key}" data-d="-${step}" aria-label="Decrease ${label}">−</button>
       <output id="o-${key}">${state[key]} ${unit}</output>
@@ -193,7 +199,7 @@ function sizeOptions(o) {
 
 function openingCard(o, i) {
   return `<div class="opening ${i === selectedOp ? 'sel' : ''}">
-    <div class="head"><span>${esc(openingLabel(o))}</span><button type="button" data-del="${i}">Remove</button></div>
+    <div class="head"><span>${esc(openingLabel(o))}</span><button type="button" data-del="${i}" title="Hold to remove this door or window">Hold to remove</button></div>
     <div class="row"><span class="lbl">Wall</span>
       <select data-op="${i}" data-f="wall">${Object.entries(WALLS).map(([k, v]) =>
         `<option value="${k}" ${o.wall === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
@@ -228,7 +234,7 @@ function renderPanel() {
   <section class="section"><h2>Doors &amp; windows</h2>
     ${state.ops.length ? '<div class="swatch-name">Drag a door or window on the building to move it, even onto another wall.</div>' : ''}
     ${state.ops.map(openingCard).join('') || '<div class="swatch-name">No doors or windows yet.</div>'}
-    <div class="add-row">${Object.entries(OPENING_TYPES).map(([k, v]) => `<button type="button" data-add="${k}">+ ${v}</button>`).join('')}</div>
+    <div class="add-row">${Object.entries(OPENING_TYPES).map(([k, v]) => `<button type="button" data-add="${k}" title="Add a ${v.toLowerCase()} to an enclosed wall">+ ${v}</button>`).join('')}</div>
   </section>
   <section class="section"><h2>Colors</h2>
     <div class="lbl">Roof</div>${swatches('rc')}
@@ -246,6 +252,14 @@ function renderPanel() {
   </section>`;
   renderNotes();
   renderCert();
+  panel.querySelectorAll('.seg').forEach((seg) => pillGlide(seg));
+  panel.querySelectorAll('[data-del]').forEach((btn) => {
+    holdConfirm(btn, () => {
+      state.ops.splice(+btn.dataset.del, 1);
+      commit();
+    });
+  });
+  searchExpand($('zip'));
   panel.scrollTop = top;
 }
 
@@ -278,7 +292,7 @@ panel.addEventListener('click', (e) => {
     const [a, b2] = PRESETS[t] ? PRESETS[t][0].map((x) => x / 12) : [10, Math.min(10, state.h - 1)];
     state.ops.push({ t, wall, w: a, h: b2, pos: null });
   } else if (d.del != null) {
-    state.ops.splice(+d.del, 1);
+    return; // hold-to-confirm handles removal
   } else return;
   commit();
 });
@@ -339,4 +353,7 @@ function toast(msg) {
 
 if (isStub()) $('demo').hidden = false;
 noteGateSkip(); // a Sam link keeps skipping the quote gate after the builder rewrites the URL
+magnetic($('to-quote'));
+$('share').title = 'Share or copy this building link';
+$('to-quote').title = 'Open the formal quote for this building';
 commit();

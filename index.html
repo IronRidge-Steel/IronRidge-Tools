@@ -12,6 +12,11 @@
     --text: #e8ecef;
     --muted: #9aa5ad;
     --accent: #c8622a;
+    --space-1: 8px;
+    --space-2: 16px;
+    --space-3: 24px;
+    --space-4: 32px;
+    --space-5: 48px;
   }
   * { box-sizing: border-box; }
   body {
@@ -20,44 +25,77 @@
     background: var(--bg);
     color: var(--text);
     font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    padding: 48px 20px;
+    padding: var(--space-4) var(--space-3);
   }
   .wrap { max-width: 680px; margin: 0 auto; }
-  header { border-bottom: 2px solid var(--accent); padding-bottom: 16px; margin-bottom: 32px; }
-  h1 { margin: 0; font-size: 26px; letter-spacing: -0.01em; }
-  .sub { color: var(--muted); font-size: 14px; margin-top: 6px; }
-  ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+  header {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding-bottom: var(--space-3);
+    margin-bottom: var(--space-4);
+    border-bottom: 1px solid var(--line);
+  }
+  header img { width: 56px; height: 56px; object-fit: contain; background: #000; border-radius: 8px; }
+  h1 { margin: 0; font-size: 24px; font-weight: 650; letter-spacing: -0.02em; }
+  .sub { color: var(--muted); font-size: 14px; margin-top: 4px; }
+  ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
   a.tool {
     display: block;
-    padding: 20px 22px;
+    padding: var(--space-3);
     background: var(--panel);
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: 10px;
     text-decoration: none;
     color: inherit;
-    transition: border-color .15s, transform .15s;
+    transform-style: preserve-3d;
+    transition: border-color .15s, transform .18s ease;
   }
-  a.tool:hover { border-color: var(--accent); transform: translateY(-1px); }
+  a.tool:hover, a.tool:focus-visible { border-color: var(--accent); }
+  a.tool:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .name { font-weight: 600; font-size: 17px; }
   .desc { color: var(--muted); font-size: 14px; margin-top: 4px; }
-  footer { margin-top: 40px; color: var(--muted); font-size: 13px; }
+  .hint { color: var(--muted); font-size: 12px; margin-top: 8px; }
+  footer { margin-top: var(--space-5); color: var(--muted); font-size: 13px; }
+  @media (max-width: 520px) {
+    body { padding: var(--space-3) var(--space-2); }
+    header { align-items: flex-start; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    a.tool { transition: none; transform: none !important; }
+  }
 </style>
 </head>
 <body>
   <div class="wrap">
     <header>
-      <h1>IronRidge Rep Tools</h1>
-      <div class="sub">Internal reference tools for IronRidge Steel sales reps</div>
+      <img src="ironridge-logo-cropped.png" alt="IronRidge Steel Structures">
+      <div>
+        <h1>IronRidge Rep Tools</h1>
+        <div class="sub">Internal reference tools for IronRidge Steel sales reps</div>
+      </div>
     </header>
     <ul>
       <li>
-        <a class="tool" href="shop-locator/">
+        <a class="tool" href="shop-locator/" title="Opens the manufacturer shop map and ZIP search">
           <div class="name">Shop Locator</div>
           <div class="desc">Interactive US map of manufacturer shop locations</div>
+          <div class="hint">Find the closest shop to a customer ZIP</div>
+        </a>
+      </li>
+      <li>
+        <a class="tool" href="builder/" title="Opens the 3D building configurator and quote">
+          <div class="name">3D Builder</div>
+          <div class="desc">Configure a steel building in 3D and open its quote</div>
+          <div class="hint">Size, doors, colors, and the quote page</div>
         </a>
       </li>
     </ul>
     <footer>IronRidge Steel Structures</footer>
   </div>
+  <script src="motion.js"></script>
+  <script>
+    document.querySelectorAll('a.tool').forEach((el) => IRMotion.tilt(el, 5));
+  </script>
 </body>
 </html>
