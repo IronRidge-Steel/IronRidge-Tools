@@ -101,7 +101,7 @@ function roofYAt(profile, x) {
 }
 
 function roofMesh(spec, profile) {
-  const L = spec.l;
+  const L = spec._roofL ?? (spec.l + 1);
   const pos = [], uv = [], idx = [];
   let s = 0;
   const vertical = spec.roof === 'vert';
@@ -285,7 +285,7 @@ function frameMesh(spec, profile) {
 }
 
 function trimMesh(spec, profile) {
-  const { w, h, l } = spec, fl = spec._frameL;
+  const { w, h } = spec, fl = spec._frameL, l = spec._roofL ?? (spec.l + 1);
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
   const segs = [];
   const tz = l / 2 + 0.03;
@@ -369,7 +369,7 @@ function contactShadow(spec) {
     shadowTex = new THREE.CanvasTexture(c);
   }
   const m = new THREE.Mesh(
-    new THREE.PlaneGeometry(spec.w * 1.7 + 6, spec.l * 1.7 + 6),
+    new THREE.PlaneGeometry(spec.w * 1.7 + 6, (spec._roofL ?? spec.l) * 1.7 + 6),
     new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false, fog: false }),
   );
   m.rotation.x = -Math.PI / 2;
@@ -570,7 +570,7 @@ export function createViewer(container, { interactive = true, preserveDrawingBuf
       : spec.ori === 'side' ? new THREE.Vector3(-1, 0.45, 0.45) : new THREE.Vector3(-0.55, 0.42, 1);
     dir.normalize();
     // Distance that fits the building's bounding sphere in the narrower FOV.
-    const radius = 0.5 * Math.hypot(spec.w, spec.l, top);
+    const radius = 0.5 * Math.hypot(spec.w, spec._roofL ?? spec.l, top);
     const vfov = THREE.MathUtils.degToRad(camera.fov);
     const hfov = 2 * Math.atan(Math.tan(vfov / 2) * camera.aspect);
     const dist = (radius / Math.sin(Math.min(vfov, hfov) / 2)) * 1.05;

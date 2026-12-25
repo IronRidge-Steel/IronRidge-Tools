@@ -42,7 +42,7 @@ export function stubPrice(payload) {
     deposit: FAKE.deposit,
     deposit_pct: 17, // fake: the engine sends the real % per manufacturer
     line_items: items,
-    concrete_option: { sqft: payload.w * (payload.l - 1), price: FAKE.concrete },
+    concrete_option: { sqft: payload.w * payload.l, price: FAKE.concrete },
     cert_options: CERT_OPTIONS,
     cert_selected: cert.id,
     messages,

@@ -25,7 +25,7 @@ const rows = [
   ['Size (W x L x H)', `${spec.w}' x ${spec.l}' x ${spec.h}'`],
   ['Roof style', ROOFS[spec.roof]],
   ['Frame', `${spec.ga} gauge`],
-  ['Frame length', `${spec._frameL}' (roof ${spec.l}')`],
+  ['Frame length', `${spec._frameL}' (roof ${spec._roofL}')`],
   ...Object.entries(WALLS).map(([k, v]) => [v, WALL_STATES[spec.walls[k]]]),
   ['Roof color', colorName(spec.rc)],
   ['Wall color', colorName(spec.wc)],
